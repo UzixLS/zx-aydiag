@@ -1,0 +1,91 @@
+AYDiag  /  ZX Spectrum 128K  /  boot.B
+
+Q/A   Move up/down     O/P   Change value
+ENTER Select or start  SPACE Stop or back
+Lower the volume. Select Device and
+check Ports before starting a test.
+
+ALL DEVICES
+Signal generator
+  ENTER starts or stops the signal.
+  Use Sweep to measure frequency response
+  with an external meter or recorder.
+  Set range, spacing, step and dwell.
+  ENTER starts, holds or resumes.
+  O/P moves one step at a time.
+Register editor
+  O/P changes the value immediately.
+  Press ENTER and type two hex digits
+  to write a byte. Q cancels entry.
+  WRITE ONLY shows the last value sent.
+Music test
+  Listen for missing or swapped parts.
+  O/P selects another track on disk.
+Repeat ON loops tests until SPACE.
+
+AY / YM / TurboSound
+For two chips set Device to TURBOSOUND.
+Auto test
+  Checks setup, bits, addressing and,
+  for two PSGs, chip selection.
+Configuration
+  Detects PSGs, shared banks and likely
+  AY/YM family by register readback.
+Register test
+  Writes patterns to R0-RD and checks
+  each implemented bit by reading it back.
+Address test
+  Changes one register and checks that
+  the others keep their values.
+TurboSound test
+  Checks whether writing to one PSG
+  changes registers on the other.
+Sound test
+  Listen for tone, noise, envelope,
+  volume steps and a frequency sweep.
+  Expect LEFT, RIGHT, then CENTER.
+Channel comparison
+  Alternates the same tone between
+  matching channels on two PSGs.
+Signal generator
+  Set PSG, channel, tone, noise, mixer,
+  volume and envelope.
+Register editor
+  Compare Set and Read. Check attached
+  hardware before changing R7, RE or RF.
+Music test
+  Plays PT3 on one PSG or 02TS on two.
+Data bus test
+  Tests D0-D7 with fixed and random data.
+  Reads twice after each write. Retry XOR
+  marks bits that differ between reads.
+  0 or 1 suggests a stuck data line.
+  Use Repeat for intermittent faults.
+
++ Pass   ! Error   - Untested
+Ignore PASS if NO READBACK is shown.
+
+Beeper / Tape Out
+Signal generator  Set pulse frequency
+  and duty cycle.
+Sound test        16 tones, 80-2500 Hz.
+Music test        RTTTL melody.
+Register editor   Toggle one output bit.
+
+Covox / SounDrive
+Signal generator  Select waveform and
+  channels. Scan plays one at a time.
+  DC holds a code. BIT WALK tests bits.
+Music test        WAV or four parts.
+  Stereo A left, B right. SounDrive
+  A/B left, C/D right.
+Register editor   Set each DAC code.
+
+SAA1099
+Select SAM #xxFF or TSFM Pro in Device.
+Signal generator  Tone/noise on A-F.
+  Set left and right levels separately.
+Sound test        Left then right on
+  each of the six channels.
+Music test        Six-channel E-Tracker.
+Register editor   Write 21 registers.

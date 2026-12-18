@@ -75,3 +75,15 @@ boot:
     incbin "res/music/pulse.wav"
     assert $ <= 255*256
     savetrd "main.trd","CV1.C",0,$
+
+    ; Text viewers use the three-letter extension, TR-DOS CAT shows .T.
+    org 0
+    lua allpass
+        dofile("lua/readme.lua")("docs/readme-en.txt")
+    endlua
+    savetrd "main.trd","READMEEN.TXT",0,$  ; trdext3-ok
+    org 0
+    lua allpass
+        dofile("lua/readme.lua")("docs/readme-ru.txt")
+    endlua
+    savetrd "main.trd","READMERU.TXT",0,$  ; trdext3-ok

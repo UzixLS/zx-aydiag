@@ -25,6 +25,29 @@ def silent(z):
         assert not any(chip[8:11]), chip
 
 
+def disk_help():
+    disk = (BUILD/'main.trd').read_bytes()
+    entries = [disk[p:p+16] for p in range(0, disk[0x8e4]*16, 16)]
+    for lang, codec in [('en', 'ascii'), ('ru', 'cp866')]:
+        name = f'README{lang.upper()}TXT'.encode()
+        entry, = [e for e in entries if e[:11] == name]
+        start = (entry[15]*16 + entry[14])*256
+        size = int.from_bytes(entry[11:13], 'little')
+        source = (BUILD.parent/'docs'/f'readme-{lang}.txt').read_text(encoding='utf-8')
+        assert disk[start:start+size] == source.replace('\n', '\r\n').encode(codec)
+
+        # Match the titles on the actual device screens, including shared tests.
+        z = Spectrum()
+        for device in range(z.val('core.split')):
+            z.choose(device)
+            rows = z.screen().splitlines()
+            heading = rows[2].strip()
+            section = source.split('\n'+heading+'\n', 1)[1].split('\n\n', 1)[0]
+            for row in rows[5:5+z.val('core.split')]:
+                assert row.strip() in section, (name, heading, row)
+            z.press(' ')
+
+
 def boot():
     # Simulate the tape load with the 128 ROM, including the BASIC autostart.
     ref = Spectrum()
@@ -69,10 +92,11 @@ def boot():
     z.mount(disk)
     z.until('core.loop')
     assert z.screen() == ref.screen() and z.val('disk_mode') == 1
+    slot = disk[0x8e4]*16
     for i, chips, tag, title in [(1024, 1, b'AY', 'LyraII8 (1991)'), (1040, 2, b'TS', 'LYRA II part 8')]:
         z.chips = chips
-        z.disk[128:144] = z.disk[i:i+16]
-        z.disk[128:136] = tag + b'LIVE  '
+        z.disk[slot:slot+16] = z.disk[i:i+16]
+        z.disk[slot:slot+8] = tag + b'LIVE  '
         z.choose(0)
         z.choose(9)
         assert title in z.screen() and 'Ziutek' in z.screen(), z.screen()
@@ -86,7 +110,7 @@ def boot():
             z.frame()
         z.press(' ')
         z.press(' ')
-        z.disk[128] = 1
+        z.disk[slot] = 1
     z.disk[1040] = 1
     z.choose(0)
     z.choose(9)
@@ -590,8 +614,9 @@ def playlists():
         z.mem[z.labels['disk_mode']] = 1
         z.choose(device)
         first = z.disk.index(prefix+b'1     C',0,2048)
-        z.disk[128:144] = z.disk[first:first+16]
-        z.disk[128:136] = prefix+b'TEST  '
+        slot = z.disk[0x8e4]*16
+        z.disk[slot:slot+16] = z.disk[first:first+16]
+        z.disk[slot:slot+8] = prefix+b'TEST  '
         z.out.clear()
         z.choose(test)
         assert z.val('playlist.valid') and z.val('playlist.count') == 2
@@ -1171,7 +1196,7 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot, navigation, registers, families, bus_phases, bus, manual,
+    for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
                   saa_editor, dac_editor, ula_editor, listening, music, saa,
                   playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
                   sweep_controls, response, rtttl_pitch, menu_ports, device_selection, ula,
