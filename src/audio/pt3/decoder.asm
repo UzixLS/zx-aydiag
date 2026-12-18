@@ -551,7 +551,7 @@ C_PORTM:
 	INC BC
 	LD (IX-12+CHP_TnSlDl),A
 	LD (IX-12+CHP_TSlCnt),A
-	LD DE,NT_
+	LD DE,(NoteTable)
 	LD A,(IX-12+CHP_Note)
 	LD (IX-12+CHP_SlToNt),A
 	ADD A,A
@@ -803,7 +803,7 @@ CH_NOAC:
 	EX AF,AF'
 	LD L,A
 	LD H,0
-	LD SP,NT_
+	LD SP,(NoteTable)
 	ADD HL,SP
 	LD SP,HL
 	POP HL
@@ -875,7 +875,7 @@ CH_VOL:
 	OR (IX+CHP_Volume)
 	LD L,A
 	LD H,0
-	LD DE,VT_
+	LD DE,(VolumeTable)
 	ADD HL,DE
 	LD A,(HL)
 CH_ENV:
@@ -1226,6 +1226,11 @@ PrNote:
 	DEFB 0
 Version:
 	DEFB 0
+; PLAY uses the selected module's tables, even for different PT3 versions.
+NoteTable:
+	DEFW NT_
+VolumeTable:
+	DEFW VT_
 ;end of moved vars and self-modified code
 
 VAR0START: ;START of INITZERO area

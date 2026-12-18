@@ -16,7 +16,7 @@ init:
     cp 3
     jr nz,.primary
     ld hl,(playlist.second)
-    call pt2.INIT
+    call pt3.init_second
 .primary:
     ld hl,#c000
     jr .one
@@ -29,10 +29,10 @@ init:
     ld hl,(footer+4)
     ld de,dual_song
     add hl,de
-    call pt2.INIT
+    call pt3.init_second
     ld hl,dual_song
 .one:
-    call pt1.INIT
+    call pt3.init_first
     ei
     ret
 
@@ -50,31 +50,34 @@ step:
     ret z
 .play:
     di
-    call pt1.PLAY
-    ld a,(pt1.SETUP)
+    call pt3.PLAY
+    ld a,(pt3.SETUP)
     bit 7,a
     jr nz,.end
+    ; Decode both parts before writing either chip to minimize stereo skew.
+    ld a,(ay.active)
+    cp 3
+    call z,pt3.play_second
     call ay.first
-    ld de,pt1.AYREGS
+    ld de,pt3.AYREGS
     call ay.flush
     ld a,(ay.active)
     cp 3
     jr nz,.meters
-    call pt2.PLAY
     ld a,1
     call ay.select
-    ld de,pt2.AYREGS
+    ld de,pt3.second_regs
     call ay.flush
 .meters:
     ei
     ld hl,#5800+10*32+10
-    ld de,pt1.AYREGS+8
+    ld de,pt3.AYREGS+8
     call bars
     ld a,(ay.active)
     cp 3
     ret nz
     ld hl,#5800+15*32+10
-    ld de,pt2.AYREGS+8
+    ld de,pt3.second_regs+8
     jp bars
 .end:
     ei

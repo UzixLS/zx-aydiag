@@ -2,10 +2,10 @@
 ; live in bank 2. A profile installs up to four OUT slots before playback.
     module synth
 ; Exclusive test ownership. PT3 INIT recreates these buffers on every start.
-wave equ pt2.VAR0START
+wave equ pt3.second
 levels equ wave+256
     assert low wave == 0 && wave >= #8000
-    assert levels+256 <= pt2.VARSEND
+    assert levels+256 <= pt3.saved
 frequency: dw 1000
 duty: dw 50
 phase: dw 1

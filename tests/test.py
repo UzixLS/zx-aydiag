@@ -520,6 +520,36 @@ def music():
         silent(z)
 
 
+def pt3_contexts():
+    # Mix two different note tables, then compare both PSG streams against
+    # playing the parts separately. Exercise DDS in the same RAM beforehand.
+    from skoolkit.ccmiosimulator import CCMIOSimulator
+    song = bytearray((BUILD.parent/'res'/'music'/'lyra8mix.pt3').read_bytes())
+    split = int.from_bytes(song[-12:-10], 'little')
+    song[split+99] = (song[99]+1) % 4
+    def trace(chips, module):
+        z = Spectrum(chips, simulator=CCMIOSimulator)
+        z.dac_menu(0)
+        z.choose(0)
+        z.press('!')
+        z.press(' ')
+        z.press(' ')
+        z.place(z.labels['dual_song' if chips == 2 else 'single_song'], module)
+        z.choose(Root.AY)
+        z.choose(9)
+        z.writes.clear()
+        for _ in range(512):
+            z.until('music.step')
+            start = z.r[25]
+            z.until('core.loop')
+            assert z.r[25]-start < 65000
+        return [[(r,v & 63 if r == 7 else v) for c,r,v in z.writes if c == i]
+                for i in range(chips)]
+    pair = trace(2, song)
+    assert pair[0] != pair[1]
+    assert pair == trace(1, song[:split]) + trace(1, song[split:-16])
+
+
 def saa():
     # The same Z80 player must drive both interfaces, including the TRD path.
     for pro in (False,True):
@@ -1197,7 +1227,7 @@ def dac():
 
 if __name__ == '__main__':
     for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
-                  saa_editor, dac_editor, ula_editor, listening, music, saa,
+                  saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa,
                   playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
                   sweep_controls, response, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):

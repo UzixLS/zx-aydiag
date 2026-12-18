@@ -7,7 +7,7 @@
     page 0
     org #6000
 begin:
-    module pt1
+    module pt3
     include "audio/pt3/decoder.asm"
     endmodule
     include "platform/input.asm"
@@ -45,13 +45,10 @@ irq:
     reti
 
 frames: db 0
-    ; Channel and table RAM of the second PT3 decoder is scratch space
-    ; for DDS when PT3 playback is inactive. Keep it page aligned in RAM 2.
-    assert $ <= #819c
-    org #819c
-    module pt2
-    include "audio/pt3/decoder.asm"
-    endmodule
+    ; The second PT3 context doubles as page-aligned DDS scratch RAM.
+    assert $ <= #8200
+    org #8200
+    include "audio/pt3/contexts.asm"
 
 main:
     di
