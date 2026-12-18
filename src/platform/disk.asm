@@ -92,11 +92,45 @@ cursor:
     ret
 ; DI, page 0 and BASIC 48 ROM required. Never read more than 64 sectors.
 read:
+    ; TR-DOS may enable interrupts between sectors. Its IM1 stub is
+    ; inside the disk ROM. Fetching our IM2 handler would page it out.
+    di
+    im 1
     ld c,5
-    ld hl,#c000
     ld iy,#5c3a
+    ld a,#c9
+    ld (#5cc2),a
+    ld a,#83
+    ld (#5cc8),a
+    xor a
+    ld (#5d0f),a
+    ld (#5d10),a
+    ld (#5c12),a
+    ld hl,(#5c3d)
+    ld (.err_sp+1),hl
+    ld (.stack+1),sp
+    ld hl,.error
+    push hl
+    ld (#5c3d),sp
+    ld hl,#c000
     call #3d13
     di
+    ld a,(#5d0f)
+    jr .done
+.error:
+    di
+    ld a,#ff
+    ld (#5c3a),a
+.done:
+.stack:
+    ld sp,0
+.err_sp:
+    ld hl,0
+    ld (#5c3d),hl
+    or a
+    ld a,high vectors
+    ld i,a
+    im 2
     ret
 load:
     ld (index),hl
@@ -111,6 +145,7 @@ load:
     ld de,0
     ld b,8
     call read
+    jp nz,exit_load
     ld hl,(index)
     ld de,(prefix)
     ld c,(hl)
@@ -181,6 +216,7 @@ load:
     ld e,(ix+14)
     ld d,(ix+15)
     call read
+    jp nz,exit_load
     ld a,1
     ld (valid),a
     jp exit_load

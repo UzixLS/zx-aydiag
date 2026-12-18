@@ -320,8 +320,9 @@ repeat_name: db "Repeat",0
 boolean: dw off,on
 off: db "OFF",0
 on: db "ON",0
-clock_names: dw base,pal,base,x2,x4,x8
+clock_names: dw base,pal,pentagon,x2,x4,x8
 base: db "CPU 3.50 MHz",0
+pentagon: db "CPU 3.58 MHz",0
 pal:  db "CPU 3.55 MHz",0
 x2:   db "CPU 7 MHz",0
 x4:   db "CPU 14 MHz",0

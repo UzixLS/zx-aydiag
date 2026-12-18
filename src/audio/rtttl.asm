@@ -9,7 +9,7 @@ title: dw 0
 init:
     call ula.stop
     call ula.setup
-    ld a,28
+    ld a,50
     call ula.square
     ld hl,bp_song
     ld a,(disk_mode)
@@ -219,12 +219,16 @@ next:
     ld de,pitches
     call ui.lookup
     ex de,hl
+    or a
     inc b
     jr .test
 .lower:
     srl h : rr l
 .test:
     djnz .lower
+    jr nc,.tune
+    inc hl
+.tune:
     jp synth.tune
 .rest:
     ld hl,#ff00

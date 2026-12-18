@@ -67,7 +67,7 @@ class Spectrum:
 
     def write_port(self, r, port, value, offset):
         if port & 255 == 0x37 and hasattr(self, 'disk'):
-            assert r[3] == 5
+            assert r[3] == 5 and r[27] == 1
             addr = r[6]*256+r[7]
             pos = (r[4]*16+r[5])*256
             assert 0 < r[2] <= 110 and addr + r[2]*256 <= 65536
@@ -99,6 +99,7 @@ class Spectrum:
     def frame(self, key=''):
         self.key = key
         self.until('core.loop')
+        assert self.r[27] == 2
 
     def press(self, key):
         self.frame(key)

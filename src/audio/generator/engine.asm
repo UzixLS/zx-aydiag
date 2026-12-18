@@ -55,7 +55,7 @@ init:
 timings:
     db 1  : dw 14000          ; 3500000 / 250
     db 1  : dw 14188          ; 3546900 / 250
-    db 1  : dw 14000
+    db 1  : dw 14336          ; 71680 T at 50 Hz
     db 17 : dw 13834
     db 48 : dw 13972
     db 110 : dw 14042
@@ -177,7 +177,6 @@ stream:
     di
     xor a
     ld (elapsed),a
-    ld (key_mask+1),a
     ld hl,(duration)
     ld a,h
     or l
@@ -186,17 +185,31 @@ stream:
     inc a
 .timed:
     ld (forever+1),a
-    ld a,(var_input_key_last)
+    ld a,(var_matrix)
     or a
     jr z,.load
+    ; A held (even unmapped) key must not keep restarting a timed note.
     xor a
     ld (forever+1),a
     in a,(#fe)
     cpl
     and 31
-    ld (key_mask+1),a
-    ld hl,280
+    push af
+    ld de,280
+    ld a,h
+    or l
+    jr z,.limit
+    or a
+    sbc hl,de
+    add hl,de
+    jr c,.short
+.limit:
+    ex de,hl
+.short:
+    pop af
 .load:
+    ld (key_mask+1),a
+    ld d,h : ld e,l
     exx
     ld hl,(phase)
     ld de,(delta)
@@ -232,12 +245,24 @@ delay:
     ld bc,(high wave)<<8      ; 10, reset table base
     jp sample                 ; 10
 tick:
-    ld a,(var_input_key_last)
-    or a
-    jr nz,leave
-    inc a
-    ld (elapsed),a
 leave:
+    ; DE = initial batch length, HL = unplayed part. The other HL
+    ; still contains the oscillator phase. Preserve both across key polls.
+    ex de,hl
+    or a
+    sbc hl,de
+    ex de,hl
+    ld hl,(duration)
+    ld a,h
+    or l
+    jr z,.phase
+    or a
+    sbc hl,de
+    ld (duration),hl
+    jr nz,.phase
+    ld a,1
+    ld (elapsed),a
+.phase:
     exx
     ld (phase),hl
     ei

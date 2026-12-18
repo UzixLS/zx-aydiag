@@ -46,6 +46,7 @@ boot:
     db ":",#ea
 .enter:
     di
+    im 1
     ld sp,ramtop
     ld a,#10
     ld bc,#7ffd

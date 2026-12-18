@@ -76,7 +76,7 @@ dual_song:
 saa_song:
     incbin "res/music/again.etc"
 bp_song:
-    incbin "res/music/mountain.rtttl"
+    incbin "res/music/entertainer.rtttl"
     db 0
 music_end:
     assert $ <= #10000

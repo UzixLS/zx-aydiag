@@ -418,14 +418,14 @@ def playlists():
     z.choose(1)
     z.choose(2)
     assert z.val('synth.actual',2)==440
-    n = z.val('synth.duration',2)
+    n = z.val('synth.duration',2)+280
     assert 7050 < n < 7120
     z.frame()
     assert z.val('synth.delta',2)==0 and z.val('synth.duration',2)==n//2
     z.frame()
-    assert z.val('synth.actual',2)==1108 and abs(z.val('synth.duration',2)-n*.75)<5
+    assert z.val('synth.actual',2)==1109 and abs(z.val('synth.duration',2)-n*.75)<5
     z.frame()
-    assert z.val('synth.actual',2)==1174
+    assert z.val('synth.actual',2)==1175
     z.press(' ')
 
 
@@ -533,6 +533,32 @@ def response():
     export(path,result)
 
 
+def rtttl_pitch():
+    # The first D5 in the user's Entertainer.txt. Count transitions at the
+    # actual ULA port with Enter held, then with an unbound key and CS.
+    for frame, clock in [(69888,3500000),(70908,3546900),(71680,3584000)]:
+        for key in ('!', 'K', '^'):
+            z = Spectrum(period=frame)
+            z.choose(1)
+            z.press('A')
+            z.press('A')
+            z.frame('!')
+            assert z.val('synth.actual',2) == 587
+            duration = z.val('synth.duration',2)
+            z.out.clear()
+            for i in range(20):
+                z.frame(key)
+                if z.val('synth.actual',2) != 587:
+                    break
+            assert z.val('synth.actual',2) == 622
+            assert duration == len(z.out)
+            edges = [i for i in range(1,len(z.out)) if not z.out[i-1][2]&16 and z.out[i][2]&16]
+            assert abs((len(edges)-1)*clock/(250*(edges[-1]-edges[0]))-587.33)<1
+            z.frame()
+            z.press(' ')
+            assert z.val('core.state')==1 and not z.val('synth.running')
+
+
 def cadence(trace, cycles=250):
     assert len(trace) >= 250
     assert {b[0]-a[0] for a,b in zip(trace,trace[1:])} == {cycles}
@@ -558,9 +584,9 @@ def ula():
                 if kind == 1:
                     assert finish(z,30) == 16
                 else:
-                    assert 'Mountain' in z.screen()
-                    assert 490 <= z.val('synth.actual',2) <= 495
-                    assert finish(z,140) > 100
+                    assert 'Entertainer' in z.screen()
+                    assert z.val('synth.actual',2) == 587
+                    assert finish(z,140) > 30
                 assert z.out[-1][2] == border
                 z.press(' ')
 
@@ -632,6 +658,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,disk_tracks,response,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,disk_tracks,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)
