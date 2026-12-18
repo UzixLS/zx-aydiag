@@ -1014,6 +1014,58 @@ def response():
     export(path,result)
 
 
+def response_validation():
+    import wave
+    sys.path.insert(0, 'tools')
+    import numpy as np
+    from response import measure, generated_hz, schedule
+    rate = 24000
+    path = BUILD/'validate.wav'
+
+    def record(hz, start=0, device='dac', first=1000, last=1100, step=10, frames=25):
+        t = np.arange(rate*frames//50)/rate
+        data = np.sin(2*np.pi*np.array(hz)[:,None]*t).ravel()
+        if start:
+            data = np.concatenate((np.zeros(start),data[:-start]))
+        with wave.open(str(path),'wb') as stream:
+            stream.setparams((1,2,rate,0,'NONE',''))
+            stream.writeframes((data*8192).astype('<i2').tobytes())
+        return measure(path,device,frames=frames,from_hz=first,to_hz=last,spacing='linear',step=step)
+
+    tones = np.arange(1000,1101,10)
+    for bad, start in [(np.full(11,1050),0), (np.where(tones == 1050, 0, tones),0),
+                       (np.where(tones == 1050, 1040, tones),0), (tones,rate)]:
+        try:
+            record(bad,start)
+        except ValueError:
+            continue
+        raise AssertionError('Accepted a held, missing or truncated step')
+
+    # At high frequencies a one-hertz omission fits inside the absolute
+    # tolerance. Check transitions in both directions, including DDS rounding.
+    for first, last, frames in [(4500,4510,10), (4980,4990,25), (4990,4980,25)]:
+        settings = dict(first=first, last=last, step=1, frames=frames)
+        narrow = schedule('dac',first,last,'linear',1)
+        if frames == 25:
+            narrow = np.rint(narrow*65536/14188) * (3546900/250)/65536
+        assert len(record(narrow, **settings)) == len(narrow)
+        narrow[5] = narrow[4]
+        try:
+            record(narrow, **settings)
+        except ValueError:
+            continue
+        raise AssertionError('Accepted a repeated step in a narrow sweep')
+
+    # A clock error affects the entire sweep. Quantized PSG sweeps can
+    # legitimately assign several consecutive points the same period.
+    assert len(record(tones*1.015)) == len(tones)
+    for device in ('ay','saa'):
+        values = generated_hz(device, schedule(device,5000,5600,'linear',10))
+        assert np.any(np.diff(values) == 0)
+        rows = record(values,device=device,first=5000,last=5600)
+        assert np.allclose([r[1] for r in rows],values,atol=.2)
+
+
 def rtttl_pitch():
     # The first D5 in the user's Entertainer.txt. Count transitions at the
     # actual ULA port with Enter held, then with an unbound key and CS.
@@ -1268,7 +1320,7 @@ if __name__ == '__main__':
                   probe_faults, mixer_guard, selector_scope, repeat_unavailable,
                   saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, etracker_groups,
                   playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
-                  sweep_controls, response, rtttl_pitch, menu_ports, device_selection, ula,
+                  sweep_controls, response, response_validation, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

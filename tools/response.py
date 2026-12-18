@@ -56,6 +56,30 @@ def read(path):
     return rate, samples.reshape(-1, channels).astype(float) / 2**(8*width-1)
 
 
+def generated_hz(device, tones):
+    """Apply the generator's period rounding before matching the recording."""
+    if device == 'ay':
+        return 110841 / np.floor(110841/tones + .5)
+    if device == 'saa':
+        # Use the first octave with a rounded divisor of at least 256.
+        clock = np.full(len(tones), 15625.)
+        while True:
+            divisor = np.floor(clock/tones + .5)
+            if np.all(divisor >= 256):
+                return clock / np.minimum(divisor, 511)
+            clock[divisor < 256] *= 2
+    return tones
+
+
+def interpolate(spectrum, peak):
+    """Estimate a peak between FFT bins by fitting the log magnitude."""
+    if 0 < peak < len(spectrum)-1:
+        a, b, c = np.log(np.maximum(spectrum[peak-1:peak+2], 1e-14))
+        if a+c < 2*b:
+            return peak + .5*(a-c)/(a-2*b+c)
+    return peak
+
+
 def locate(rate, data, tones, dwell):
     # Find whole stable notes, allowing leading silence and accumulated timing drift.
     hop = max(1, round(rate * dwell * .05))
@@ -68,24 +92,29 @@ def locate(rate, data, tones, dwell):
     for pos in range(0, len(channel)-length+1, hop):
         part = channel[pos:pos+length]
         spectrum = np.abs(np.fft.rfft((part-part.mean())*kernel, n=2*length))
-        peak = int(spectrum.argmax())
-        # Interpolate a log spectrum to separate narrowly spaced steps.
-        offset = 0
-        if 0 < peak < len(spectrum)-1:
-            a, b, c = np.log(np.maximum(spectrum[peak-1:peak+2], 1e-14))
-            if a+c < 2*b:
-                offset = .5*(a-c)/(a-2*b+c)
-        estimates.append((peak+offset)*rate/(2*length))
+        estimates.append(interpolate(spectrum, spectrum.argmax())*rate/(2*length))
+    estimates = np.array(estimates)
+    start, interval = align(estimates, tones, dwell, rate/hop)
+    # A clock offset can look like a different dwell on a linear ramp.
+    # Refit time against the common pitch scale of the candidate steps.
+    centres = np.rint((start+(np.arange(len(tones))+.5)*interval)*rate/hop-2).astype(int)
+    scale = np.median(estimates[centres] / tones)
+    if .0005 < abs(scale-1) < .08:
+        return align(estimates, tones*scale, dwell, rate/hop)
+    return start, interval
+
+
+def align(estimates, tones, dwell, hops_per_second):
     # Sample the contour at most 64 times. This also bounds the memory
     # needed to find a long, densely spaced sweep.
     indices = np.linspace(0, len(tones)-1, min(64, len(tones)), dtype=int)
-    distances = np.abs(np.array(estimates)[None, :]/tones[indices, None]-1)
+    distances = np.abs(estimates[None, :]/tones[indices, None]-1)
     matches = np.maximum(0, 1-distances/.105)**2
     best, start, step = 0, 0, 0
     intervals = np.arange(.95*dwell, 1.09*dwell+.01, dwell*min(.0025, .15/len(tones)))
     for interval in sorted(intervals, key=lambda dt: abs(dt-dwell)):
         widths = np.rint((indices[:, None] + np.arange(.2, .81, .1))
-                         * interval*rate/hop - 2).astype(int)
+                         * interval*hops_per_second - 2).astype(int)
         count = len(estimates)-widths.max()
         if count <= 0:
             continue
@@ -96,7 +125,7 @@ def locate(rate, data, tones, dwell):
         if score.max() > best:
             best = score.max()
             choices = np.flatnonzero(score == best)
-            start, step = choices[len(choices)//2]*hop/rate, interval
+            start, step = choices[len(choices)//2]/hops_per_second, interval
     if best < len(indices)*3:
         raise ValueError('No matching complete sweep found. Check device, levels and recording speed')
     return start, step
@@ -112,7 +141,9 @@ def measure(path, device, frames=50, **settings):
     rate, data = read(path)
     if rate < 2.2*tones.max():
         raise ValueError('Sample rate too low for the requested sweep')
-    expected = 110841/np.floor(110841/tones+.5) if device == 'ay' else tones
+    expected = generated_hz(device, tones)
+    if len(tones) > 1 and expected[0] == expected[-1]:
+        raise ValueError('All points use the same hardware period. Widen the sweep')
     start, interval = locate(rate, data, expected, dwell)
     rows = []
     for i, target in enumerate(tones):
@@ -122,12 +153,39 @@ def measure(path, device, frames=50, **settings):
         window = np.hanning(len(part))
         size = 1 << (len(part)*8-1).bit_length()
         fft = np.fft.rfft((part-part.mean(0))*window[:,None], n=size, axis=0)
-        lo, hi = round(.91*target*size/rate), round(1.09*target*size/rate)
-        band = np.abs(fft[lo:hi])
-        peak = band.max(axis=1).argmax()
-        amplitude = band[peak]*2/window.sum()
+        lo, hi = round(.91*expected[i]*size/rate), round(1.09*expected[i]*size/rate)
+        spectrum = np.abs(fft)
+        envelope = spectrum.max(axis=1)
+        peak = lo + envelope[lo:hi].argmax()
+        amplitude = spectrum[peak]*2/window.sum()
+        # Reject silence, noise and the sidelobes of an unrelated tone.
+        if (peak in (lo, hi-1) or amplitude.max() < 10**(-85/20)
+                or amplitude.max() < .25*np.std(part, axis=0).max()):
+            raise ValueError(f'No reliable tone at step {i+1} ({target} Hz)')
+        hz = interpolate(envelope, peak)*rate/size
         level = 20*np.log10(np.maximum(1e-8, amplitude))
-        rows.append((target, (lo+peak)*rate/size, level, np.max(abs(part),axis=0) >= .9999))
+        rows.append((target, hz, level, np.max(abs(part),axis=0) >= .9999))
+
+    # Allow one common clock error, not a separate detuning per point.
+    # DDS rounding contributes up to 0.11 Hz, even with a perfect clock.
+    measured = np.array([row[1] for row in rows])
+    scale = np.median(measured / expected)
+    tolerance = .18 + .04/dwell + .00015*expected
+    bad = np.flatnonzero(abs(measured - scale*expected) > tolerance)
+    if len(bad):
+        i = bad[0]
+        raise ValueError(f'Sweep mismatch at step {i+1}: expected {scale*expected[i]:.2f} Hz '
+                         f'after clock correction, measured {measured[i]:.2f} Hz')
+    # A missing step can fit inside the absolute tolerance when adjacent
+    # points are close. Check each transition against half its own spacing.
+    # AY and SAA can legitimately use the same period for several points.
+    changes = scale * np.diff(expected)
+    missed = np.flatnonzero((changes != 0) &
+                            (abs(np.diff(measured) - changes) > .5 * abs(changes)))
+    if len(missed):
+        i = missed[0]
+        raise ValueError(f'Frequency did not follow the sweep from step {i+1} to {i+2}. '
+                         'Check Hold, step size and dwell time')
     reference = rows[np.argmin(abs(tones-1000))][2]
     return [(f, measured, level, level-reference, clip) for f,measured,level,clip in rows]
 
