@@ -1,0 +1,348 @@
+"""Headless integration checks. Only the disk BIOS and external hardware are mocked."""
+from machine import BUILD, Spectrum
+from extra import themes, timing, live_edit, contention
+from skoolkit import tap2sna
+from skoolkit.snapshot import Snapshot
+
+
+def finish(z, budget=150):
+    for frame in range(budget):
+        if z.val('core.finished'):
+            return frame
+        z.frame()
+    raise AssertionError(z.screen())
+
+
+def silent(z):
+    for chip in z.psg[:z.chips]:
+        assert not any(chip[8:11]), chip
+
+
+def boot():
+    # Simulate the tape load with the 128 ROM, including the BASIC autostart.
+    ref = Spectrum()
+    pc = ref.labels['main']
+    end = ref.labels['music_end']
+    tap2sna.main(['-c', 'machine=128', '-s', str(pc), 'build/main.tap', 'build/loaded.z80'])
+    tape = Snapshot.get('build/loaded.z80')
+    assert tape.pc == pc
+    sna = (BUILD/'main.sna').read_bytes()
+    assert len(sna) == 131103 and int.from_bytes(sna[49179:49181], 'little') == pc
+    assert sna[49181] == 16
+    for ram in (sna[27:49179], tape.ram()):
+        z = Spectrum(load=False)
+        z.place(0x4000, ram)
+        z.r[24] = pc
+        z.until('core.loop')
+        assert z.screen() == ref.screen() and z.mem[0xc000:end] == ref.mem[0xc000:end]
+
+    # Execute the machine code in boot.B. Emulate the sector read at #3D13.
+    disk = (BUILD/'main.trd').read_bytes()
+    assert disk[:9] == b'boot    B'
+    offset = (disk[15]*16+disk[14])*256
+    size = int.from_bytes(disk[11:13], 'little')
+    basic = disk[offset:offset+size]
+    assert basic[:2] == bytes([0,10]) and disk[offset+size:offset+size+4] == b'\x80\xaa\x0a\x00'
+    z = Spectrum(load=False)
+    z.place(0x5d3b, basic)
+    sector = (offset+size+255)//256
+    z.place(0x5cf4, [sector%16,sector//16])
+    z.r[24] = int.from_bytes(basic[19:21], 'little')
+    assert z.r[24] == 0x5d3b+basic.index(0xf3)
+    z.until(0x3d13)
+    assert z.r[3] == 5
+    start = z.r[6]*256+z.r[7]
+    pos = (z.r[4]*16+z.r[5])*256
+    z.place(start, disk[pos:pos+z.r[2]*256])
+    z.mem.roms[1][0x3d13] = 0xc9
+    z.until('core.loop')
+    assert z.screen() == ref.screen() and z.mem[0xc000:end] == ref.mem[0xc000:end]
+
+
+def navigation():
+    for keys in [('Q','A','O','P','!',' '), ('^7','^6','^5','^8','!','^0'),
+                 ('9','8','6','7','0','M')]:
+        z = Spectrum()
+        up,down,left,right,act,back = keys
+        assert 'DAY' in z.screen() and z.val('theme.index') == 0
+        z.press(down)
+        assert z.val('core.selected') == 1
+        assert z.mem[0x5800+5*32+2] == 0x38 and z.mem[0x5800+6*32+2] == 15
+        z.press(right)
+        assert z.val('core.selected') == 6
+        z.press(up)
+        z.press(act)
+        assert z.val('theme.index') == 1 and z.val('core.selected') == 5
+        assert 'NIGHT' in z.screen() and z.mem[0x5800+11*32+2] == 0x28
+        z.press(left)
+        z.press(act)
+        assert z.val('core.state') == 1
+        z.press(back)
+        assert z.val('core.state') == 0 and z.val('theme.index') == 1
+        assert all(not val & 24 for _, p, val in z.out if p & 255 == 254)
+    z = Spectrum()
+    for i in range(14):
+        z.frame('A')
+        assert z.val('core.selected') == 1+(i>=11)+(i>=13)
+    z.frame()
+    z.press('O')
+    z.press('!')
+    z.press('^ ')
+    assert z.val('core.state') == 0
+    z = Spectrum(binary='test')
+    z.choose(5)
+    z.press("P")
+    assert z.val("core.selected") == 16
+    z.press("O")
+    assert z.val("core.selected") == 0
+    z.choose(0)
+    assert 'TEST DEVICE' in z.screen()
+    z.press(' ')
+    z.press(' ')
+    assert z.val('core.selected') == 5
+
+
+def registers():
+    for n, fault, active, fail in ((0,None,0,True), (1,None,1,False), (2,None,3,False),
+                                  (2,'stuck',3,True), (2,'alias',3,True), (2,'missing',1,False)):
+        z = Spectrum(n,fault)
+        z.choose(0)
+        z.choose(0)
+        finish(z)
+        assert z.val('ay.active') == active
+        assert bool(z.val('check.errors',2)) == fail, z.screen()
+        assert ('FIRST ERROR' if fail else 'PASS') in z.screen()
+        assert z.val('check.passes',2) == 1
+        if active:
+            assert ('TURBOSOUND' if active == 3 else 'ADDRESSES') in z.screen()
+        if fault == 'stuck':
+            assert z.val('check.badreg') == 4 and z.val('check.delta') == 1
+        if active and not fail:
+            a = z.labels['check.results']
+            assert all(v == 1 for v in z.mem[a:a+14*active.bit_count()])
+        for chip,r,v in z.writes:
+            assert r < 14
+            if r == 7 and fault != 'missing':
+                assert v & 192 == (64 << chip)
+        silent(z)
+    for n,fault in [(1,None),(2,'missing')]:
+        z = Spectrum(n,fault)
+        z.choose(0)
+        z.choose(10)
+        z.choose(10)
+        z.choose(0)
+        finish(z)
+        assert z.val('check.errors',2) > 0
+    for kind in (1,2,3,4):
+        z = Spectrum()
+        z.choose(0)
+        z.choose(kind)
+        finish(z)
+        assert not z.val('check.errors',2)
+        z.press('!')
+        finish(z)
+        assert z.val('check.passes',2) == 1
+    z = Spectrum(2,'stuck')
+    z.choose(0)
+    z.choose(12)
+    z.choose(2)
+    finish(z)
+    n = z.val('check.errors',2)
+    z.frame()
+    finish(z)
+    assert z.val('check.errors',2) == 2*n and z.val('check.passes',2) == 2
+    z.press(' ')
+    assert 'FIRST ERROR' not in z.screen()
+    z.choose(2)
+    assert z.val('check.passes',2) == 0
+    z.press(' ')
+    silent(z)
+
+
+def manual():
+    z = Spectrum()
+    z.choose(0)
+    z.choose(8)
+    z.press('P')
+    assert z.psg[0][0] == 1 and 'R0    01   01    00000001' in z.screen()
+    z.press('!')
+    z.press('P')
+    assert z.psg[0][0] == 17
+    z.press('Q')
+    z.press('P')
+    for _ in range(16):
+        z.press('A')
+    z.press('P')
+    assert z.psg[1][15] == 16
+    z.press('Q')
+    z.press('P')
+    assert z.psg[1][14] == 16
+    z.press(' ')
+    z.choose(7)
+    assert 'STOPPED' in z.screen()
+    z.press('!')
+    assert z.psg[0][8] == 10 and z.psg[0][7] == 0x7e
+    z.press('P')
+    z.press('A')
+    z.press('P')
+    assert z.psg[1][9] == 10 and not any(z.psg[0][8:11])
+    for _ in range(5):
+        z.press('A')
+    z.press('P')
+    assert z.psg[1][9] == 16
+    z.press('A')
+    z.press('A')
+    for _ in range(16):
+        z.press('P')
+    assert {v for c,r,v in z.writes if c == 1 and r == 13} == set(range(16))
+    z.press(' ')
+    silent(z)
+
+
+def listening():
+    for wiring,order in ((0,[0,2,1]),(1,[0,1,2])):
+        for kind in (5,6):
+            z = Spectrum()
+            z.choose(0)
+            if wiring:
+                z.choose(11)
+            z.choose(kind)
+            seen = []
+            levels = set()
+            pitches = set()
+            for _ in range(2200):
+                if z.val('core.finished'):
+                    break
+                state = (z.val('listen.which'), z.val('listen.stage'), z.val('tone.channel'))
+                if not seen or seen[-1] != state:
+                    seen.append(state)
+                chip, stage, c = state
+                assert not any(z.psg[chip^1][8:11])
+                assert (z.psg[chip][7] & 63) == (63 ^ ((8 if stage==1 else 1)<<c))
+                if stage == 2:
+                    assert z.psg[chip][8+c] == 16
+                if stage == 3:
+                    levels.add(z.psg[chip][8+c])
+                if stage == 4:
+                    pitches.add(int.from_bytes(z.psg[chip][2*c:2*c+2], 'little'))
+                z.frame()
+            assert z.val('core.finished')
+            if kind == 5:
+                assert seen == [(i,s,c) for i in range(2) for s in range(5) for c in order]
+                assert levels == set(range(16)) and len(pitches) == 60
+            else:
+                assert seen == [(i,0,c) for c in order for i in range(2)]
+            silent(z)
+
+
+def music():
+    for n, name in [(1,'LyraII8 (1991)'), (2,'LYRA II part 8 (2009)')]:
+        z = Spectrum(n)
+        z.choose(0)
+        z.choose(9)
+        assert name in z.screen()
+        length = finish(z,13000)
+        assert length > 5000
+        active = {(c,r) for c,r,v in z.writes if 8 <= r <= 10 and v}
+        assert active == {(c,r) for c in range(n) for r in range(8,11)}
+        assert all(r < 14 for _,r,_ in z.writes)
+        assert all(v & 192 == (64 << c) for c,r,v in z.writes if r == 7)
+        silent(z)
+
+
+def cadence(trace, cycles=250):
+    assert len(trace) >= 250
+    assert {b[0]-a[0] for a,b in zip(trace,trace[1:])} == {cycles}
+
+
+def ula():
+    for dev,bit in [(1,16), (2,8)]:
+        for night in (0,1):
+            z = Spectrum()
+            if night:
+                z.choose(5)
+            border = 0 if night else 7
+            z.choose(dev)
+            z.choose(0)
+            z.out.clear()
+            z.press('!')
+            cadence(z.out)
+            assert {v for _,p,v in z.out if p == 0xfffe} == {border, border|bit}
+            z.press(' ')
+            assert z.out[-1][2] == border
+            for kind in (1,2):
+                z.choose(kind)
+                assert finish(z,30) == 16
+                assert z.out[-1][2] == border
+                z.press(' ')
+
+
+def dac():
+    for dev, profiles in [(3, [[251],[221],[179],[223],[15,79],[251,79]]),
+                          (4, [[15,31,79,95],[241,243,249,251]])]:
+        for idx, ports in enumerate(profiles):
+            z = Spectrum()
+            z.choose(dev)
+            z.choose(0)
+            z.out.clear()
+            for _ in range(idx):
+                z.press('P')
+            assert not z.out
+            for _ in range(6):
+                z.press('A')
+            z.press('O')
+            z.press('!')
+            assert {p for _,p,_ in z.out} == {0xff00+p for p in ports}
+            traces = [[e for e in z.out if e[1] & 255 == p][1:] for p in ports]
+            for tr in traces:
+                cadence(tr)
+                assert [v for _,_,v in tr] == [v for _,_,v in traces[0]]
+            z.press(' ')
+            assert all(v == 128 for _,_,v in z.out[-len(ports):])
+    z = Spectrum()
+    z.choose(4)
+    z.choose(0)
+    for _ in range(6):
+        z.press('A')
+    for _ in range(4):
+        z.press('P')
+    z.press('A')
+    z.press('P')
+    z.press('!')
+    for mask in [1,4,1,4]:
+        assert z.val('dac.current') == mask
+        z.frame()
+    z.press(' ')
+    for wave in range(7):
+        z = Spectrum()
+        z.choose(3)
+        z.choose(0)
+        z.press('A')
+        for _ in range(wave):
+            z.press('P')
+        z.out.clear()
+        z.press('!')
+        cadence(z.out[1:])
+        v = [v for _,_,v in z.out[1:]]
+        if wave == 0:
+            assert min(v) == 64 and max(v) == 192 and len(set(v)) > 90
+        elif wave == 1:
+            assert set(v) == {64,192}
+        elif wave == 2:
+            assert max(abs(a-b) for a,b in zip(v,v[1:])) <= 19
+        elif wave == 3:
+            assert any(a-b > 100 for a,b in zip(v,v[1:]))
+        elif wave == 4:
+            assert len(set(v)) > 90
+        elif wave == 5:
+            assert set(v) == {128}
+        else:
+            assert set(v) == {1<<b for b in range(8)}
+        z.press('!')
+        assert z.out[-1][2] == 128
+
+
+if __name__ == '__main__':
+    for suite in (boot,navigation,registers,manual,listening,music,ula,dac,themes,timing,live_edit,contention):
+        suite()
+        print('PASS', suite.__name__)

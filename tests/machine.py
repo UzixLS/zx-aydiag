@@ -1,0 +1,105 @@
+"""Run the actual AYDiag binary with a deterministic 128K bus."""
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, '.deps')
+from skoolkit.csimulator import CSimulator
+from skoolkit.pagingtracer import SliceableMemory
+
+BUILD = Path('build')
+KEYS = {k: (1 << row, 1 << bit)
+        for row, keys in enumerate(('^ZXCV','ASDFG','QWERT','12345','09876',
+                                    'POIUY','!LKJH',' _MNB'))
+        for bit, k in enumerate(keys)}
+MASKS = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255]
+
+
+class Spectrum:
+    def __init__(self, chips=2, fault=None, binary='main', load=True, period=70908,
+                 simulator=CSimulator):
+        self.labels = {k: int(v, 16) for k, v in re.findall(
+            r'^([\w.]+): EQU 0x([\da-fA-F]+)', (BUILD / (binary+'.sym')).read_text(), re.M)}
+        self.mem = SliceableMemory(out7ffd=0x10)
+        self.cpu = simulator(self.mem, config={'frame_duration': period, 'int_active': 36})
+        self.cpu.set_tracer(self)
+        self.r = self.cpu.registers
+        self.chips, self.fault = chips, fault
+        self.psg = [bytearray(16), bytearray(16)]
+        self.psg[0][7], self.psg[1][7] = 0x40, 0x80
+        self.chip = self.reg = 0
+        self.key = ''
+        self.border = self.out7ffd = self.outfffd = self.outfe = 0
+        self.out = []
+        self.writes = []
+        if load:
+            self.place(0x6000, (BUILD / (binary+'.bin')).read_bytes())
+            self.place(0xc000, (BUILD / 'music.bin').read_bytes())
+            self.r[24] = self.labels['main']
+            self.until('core.loop')
+
+    def place(self, addr, data):
+        self.mem[addr:addr+len(data)] = data
+
+    def read_port(self, r, port):
+        if port & 255 == 0xfe:
+            v = 255
+            for key in self.key:
+                row, mask = KEYS[key]
+                if not (port >> 8) & row:
+                    v &= ~mask
+            return v
+        if port == 0xfffd and self.chips and self.reg < 16:
+            if self.fault == 'missing' and self.chip == 1:
+                return 255
+            v = self.psg[self.chip][self.reg]
+            if self.fault == 'stuck' and self.reg == 4:
+                v &= 0xfe
+            return v
+        return 255
+
+    def write_port(self, r, port, value, offset):
+        self.out.append((r[25]+offset, port, value))
+        if port == 0x7ffd:
+            self.mem.out7ffd(value)
+        elif port == 0xfffd:
+            if value >= 254:
+                self.chip = 255-value if self.chips == 2 else 0
+            else:
+                self.reg = 0 if self.fault == 'alias' and value == 2 else value
+        elif port == 0xbffd and self.chips and self.reg < 16:
+            self.writes.append((self.chip, self.reg, value))
+            self.psg[self.chip][self.reg] = value & MASKS[self.reg]
+
+    def until(self, label, limit=1200000):
+        target = self.labels[label] if isinstance(label, str) else label
+        self.cpu.trace(self.r[24], target, limit, 0, 1, None, None, None, None, None)
+        assert self.r[24] == target, (label, hex(self.r[24]), hex(self.r[12]), self.key)
+
+    def val(self, label, n=1):
+        a = self.labels[label]
+        return int.from_bytes(bytes(self.mem[a:a+n]), 'little')
+
+    def frame(self, key=''):
+        self.key = key
+        self.until('core.loop')
+
+    def press(self, key):
+        self.frame(key)
+        self.frame()
+
+    def choose(self, index):
+        diff = index-self.val('core.selected')
+        for _ in range(abs(diff)):
+            self.press('Q' if diff < 0 else 'A')
+        assert self.val('core.selected') == index
+        self.press('!')
+
+    def screen(self):
+        font = {bytes(self.mem[0x3c00+k*8:0x3c08+k*8]): chr(k) for k in range(32,128)}
+        lines = []
+        for y in range(24):
+            p = 0x4000 + (y//8)*2048 + (y%8)*32
+            lines.append(''.join(font.get(bytes(self.mem[p+x+i*256] for i in range(8)), '?')
+                                 for x in range(32)))
+        return '\n'.join(lines)

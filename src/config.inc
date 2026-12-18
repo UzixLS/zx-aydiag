@@ -1,0 +1,32 @@
+INPUT_KEY_NONE  equ 0
+INPUT_KEY_RIGHT equ 1
+INPUT_KEY_LEFT  equ 2
+INPUT_KEY_DOWN  equ 4
+INPUT_KEY_UP    equ 8
+INPUT_KEY_ACT   equ 16
+INPUT_KEY_BACK  equ 32
+INPUT_REPEAT_FIRST equ 11
+INPUT_REPEAT equ 2
+
+    STRUCT device_t
+name    word
+tests   word
+options word
+enter   word
+leave   word
+    ENDS
+
+    STRUCT test_t
+name    word
+init    word
+step    word
+draw    word
+stop    word
+    ENDS
+
+    STRUCT option_t
+name    word
+addr    word
+count   byte
+values  word
+    ENDS
