@@ -1,4 +1,5 @@
     module dac
+last_profile: db #ff
 port_map: dw 0
 ports: dw 0
 channels: dw 0                ; binary output mask minus one
@@ -80,8 +81,15 @@ load_profile:
     ld a,14
 .set:
     ld (channel_field+field_t.max),a
+    ld a,(outputs.profile)
+    ld hl,last_profile
+    cp (hl)
+    jr z,.same
+    ld (hl),a
     xor a
     ld (channels),a
+.same:
+    xor a
     ld (current),a
     ret
 

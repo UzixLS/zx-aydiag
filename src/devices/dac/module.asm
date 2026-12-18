@@ -2,6 +2,7 @@
 name: db "Covox / SounDrive",0
 tests:
     test_t generator.name,init,dac.step,dac.draw,dac.stop
+    test_t generator.song,pcm.init,pcm.step,pcm.draw,pcm.stop
     dw 0
 options:
     option_t dac.profile_label,profile,8,profiles

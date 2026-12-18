@@ -4,7 +4,7 @@ position: db 0
 tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,sequence,advance,show,stop
-    test_t generator.song,sequence,advance,show,stop
+    test_t generator.song,rtttl.init,rtttl.step,rtttl.draw,stop
     dw 0
 options:
     option_t core.repeat_name,core.repeat,2,core.boolean
@@ -103,12 +103,7 @@ advance:
     call note
     jp core.refresh
 note:
-    ld a,(core.kind)
-    cp 1
-    ld de,tune
-    jr nz,.load
     ld de,sweep
-.load:
     ld a,(position)
     call ui.lookup
     ex de,hl
@@ -133,5 +128,4 @@ show:
     TEXT 7,12,"/ 16"
     jp generator.clock_info
 sweep: dw 80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500
-tune: dw 262,330,392,523,494,392,330,294,349,440,523,659,587,494,392,523
     endmodule

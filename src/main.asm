@@ -58,6 +58,8 @@ main:
     include "audio/generator/engine.asm"
     include "audio/generator/dac.asm"
     include "audio/generator/ula.asm"
+    include "audio/rtttl.asm"
+    include "audio/pcm.asm"
     include "audio/etracker/decoder.asm"
     include "devices/registry.asm"
 end_code:
@@ -71,6 +73,11 @@ dual_song:
     incbin "res/music/lyra8mix.pt3"
 saa_song:
     incbin "res/music/again.etc"
+bp_song:
+    incbin "res/music/mountain.rtttl"
+    db 0
+sample_song:
+    incbin "res/music/pulse.wav",0,2444
 music_end:
     assert $ <= #10000
     assert dual_song-single_song > 201
@@ -86,6 +93,8 @@ footer equ saa_song-16
     export main
     export stack_top
     export begin
+    export sample_song
+    export bp_song
     export saa_song
     export dual_song
     export disk_mode

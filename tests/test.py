@@ -384,6 +384,50 @@ def saa():
     assert z.val("core.state") == 1
 
 
+def playlists():
+    for device, test, prefix in [(1,2,b'BP'),(2,2,b'BP'),(3,1,b'CV'),(4,2,b'SA')]:
+        z = Spectrum()
+        z.mount((BUILD/'main.trd').read_bytes())
+        z.mem[z.labels['disk_mode']] = 1
+        z.choose(device)
+        first = z.disk.index(prefix+b'1     C',0,2048)
+        z.disk[96:112] = z.disk[first:first+16]
+        z.disk[96:104] = prefix+b'TEST  '
+        z.out.clear()
+        z.choose(test)
+        assert z.val('playlist.valid') and z.val('playlist.count') == 2
+        if device == 3:
+            z.frame()
+            assert bytes(v for _,_,v in z.out[1:-1]) == (BUILD.parent/'res/music/pulse.wav').read_bytes()[44:]
+            cadence(z.out[1:-1], 440)
+            assert z.out[-1][2] == 128
+            z.press('!')
+        z.press('P')
+        assert prefix.decode()+'TEST' in z.screen()
+        assert z.val('playlist.valid')
+        z.press(' ')
+        assert not z.val('synth.running')
+    z = Spectrum()
+    z.mount((BUILD/'main.trd').read_bytes())
+    z.mem[z.labels['disk_mode']] = 1
+    i = z.disk.index(b'BP1     C',0,2048)
+    start = (z.disk[i+15]*16+z.disk[i+14])*256
+    tune = b'test:d=4,o=5,b=120:a4,8p,8c#6.,16d.6'
+    z.disk[start:start+len(tune)+1] = tune + bytes([0])
+    z.choose(1)
+    z.choose(2)
+    assert z.val('synth.actual',2)==440
+    n = z.val('synth.duration',2)
+    assert 7050 < n < 7120
+    z.frame()
+    assert z.val('synth.delta',2)==0 and z.val('synth.duration',2)==n//2
+    z.frame()
+    assert z.val('synth.actual',2)==1108 and abs(z.val('synth.duration',2)-n*.75)<5
+    z.frame()
+    assert z.val('synth.actual',2)==1174
+    z.press(' ')
+
+
 def cadence(trace, cycles=250):
     assert len(trace) >= 250
     assert {b[0]-a[0] for a,b in zip(trace,trace[1:])} == {cycles}
@@ -406,7 +450,12 @@ def ula():
             assert z.out[-1][2] == border
             for kind in (1,2):
                 z.choose(kind)
-                assert finish(z,30) == 16
+                if kind == 1:
+                    assert finish(z,30) == 16
+                else:
+                    assert 'Mountain' in z.screen()
+                    assert 490 <= z.val('synth.actual',2) <= 495
+                    assert finish(z,140) > 100
                 assert z.out[-1][2] == border
                 z.press(' ')
 
@@ -478,6 +527,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)
