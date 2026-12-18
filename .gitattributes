@@ -4,6 +4,7 @@
 *.pt3 binary
 *.etc binary
 *.wav binary
+*.ad4 binary
 *.bin binary
 *.tap binary
 *.trd binary

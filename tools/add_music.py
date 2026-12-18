@@ -22,13 +22,17 @@ def classify(path, data):
     elif extension in ('.rtttl', '.rttl', '.txt') and len(data) < 16384:
         if data.isascii() and data.count(b':') == 2:
             return 'BP'
+    elif extension == '.ad4' and len(data) == 3072 and data[192:196] == b'AD4\x01':
+        return 'MX'
     elif extension == '.wav':
-        headers = [b'WAVEfmt ' + struct.pack('<IHHIIHH',16,1,1,hz,hz,1,8) + b'data'
-                   for hz in (4000, 8000)]
-        if (len(data)>44 and data[:4] == b'RIFF' and data[8:40] in headers
+        if (len(data)>44 and data[:4] == b'RIFF'
                 and struct.unpack_from('<I',data,40)[0] == len(data)-44):
-            return 'CV'
-        raise ValueError(f'{path} needs a 44-byte WAV header and 8-bit mono PCM, 4000 or 8000 Hz')
+            for ch, prefix in ((1,'CV'), (2,'ST'), (4,'SD')):
+                for hz in (4000,8000):
+                    fmt = struct.pack('<IHHIIHH',16,1,ch,hz,hz*ch,ch,8)
+                    if data[8:40] == b'WAVEfmt '+fmt+b'data' and len(data)%ch == 0:
+                        return prefix
+        raise ValueError(f'{path} needs a 44-byte WAV header and 8-bit PCM, 1/2/4 channels at 4000 or 8000 Hz')
     raise ValueError(f'Unsupported track or invalid header in {path}')
 
 

@@ -1,6 +1,7 @@
 """Headless integration checks. Only the disk BIOS and external hardware are mocked."""
 import sys
 from machine import BUILD, Spectrum
+from dac_music import four_voices, multichannel_wav
 from extra import themes, timing, live_edit, contention
 from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
@@ -65,8 +66,8 @@ def boot():
     assert z.screen() == ref.screen() and z.val('disk_mode') == 1
     for i, chips, tag, title in [(1024, 1, b'AY', 'LyraII8 (1991)'), (1040, 2, b'TS', 'LYRA II part 8')]:
         z.chips = chips
-        z.disk[96:112] = z.disk[i:i+16]
-        z.disk[96:104] = tag + b'LIVE  '
+        z.disk[128:144] = z.disk[i:i+16]
+        z.disk[128:136] = tag + b'LIVE  '
         z.choose(0)
         z.choose(9)
         assert title in z.screen() and 'Ziutek' in z.screen(), z.screen()
@@ -80,7 +81,7 @@ def boot():
             z.frame()
         z.press(' ')
         z.press(' ')
-        z.disk[96] = 1
+        z.disk[128] = 1
     z.disk[1040] = 1
     z.choose(0)
     z.choose(9)
@@ -433,8 +434,8 @@ def playlists():
         z.mem[z.labels['disk_mode']] = 1
         z.choose(device)
         first = z.disk.index(prefix+b'1     C',0,2048)
-        z.disk[96:112] = z.disk[first:first+16]
-        z.disk[96:104] = prefix+b'TEST  '
+        z.disk[128:144] = z.disk[first:first+16]
+        z.disk[128:136] = prefix+b'TEST  '
         z.out.clear()
         z.choose(test)
         assert z.val('playlist.valid') and z.val('playlist.count') == 2
@@ -528,12 +529,13 @@ def pcm_banks():
     z.press("O")
     for _ in range(6):
         z.press("A")
-    z.press("O")
+    z.press("P")  # Generator only has B enabled.
     z.press("A")
     z.press("P")
     z.press(" ")
     z.choose(1)
     assert 'ABCD' in z.screen() and z.val('dac.scan') == 1
+    assert z.val('dac.channels') == 1
     z.out.clear()
     z.frame('K')
     assert [port for _,port,_ in z.out] == [0xff0f,0xff1f,0xff4f,0xff5f]
@@ -541,6 +543,7 @@ def pcm_banks():
     assert z.val('core.state') == 1 and z.val('playlist.bank') == 0
     z.frame()
     z.disk[z.disk.index(b'CV1     C',0,2048)] = 1
+    z.disk[z.disk.index(b'MX1     C',0,2048)] = 1
     z.choose(1)
     assert 'No matching files' in z.screen() and ' Hz' not in z.screen()
 
@@ -902,6 +905,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,families,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,sweep_controls,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,families,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,four_voices,multichannel_wav,sweep_controls,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)

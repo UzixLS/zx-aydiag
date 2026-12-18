@@ -291,9 +291,16 @@ draw_mask:
 .off:
     TEXT 20,19,"----"
     ret
+; The music test takes all ports. The mask and Scan belong to the generator.
+all_outputs:
+    call quiet
+    call synth.reset_slots
+    ld a,(channel_field+field_t.max)
+    inc a
+    ld e,a
+    jp route.mask
 sine_output:
-    call outputs.init
-    call fixed_route
+    call all_outputs
     jr make_sine
 fixed_route:
     call dac.quiet

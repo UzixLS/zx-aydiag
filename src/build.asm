@@ -68,7 +68,8 @@ boot:
     savetrd "main.trd","AY1.C",#c000,dual_song-#c000
     savetrd "main.trd","TS1.C",dual_song,saa_song-dual_song
     savetrd "main.trd","SA1.C",saa_song,bp_song-saa_song
-    savetrd "main.trd","BP1.C",bp_song,payload_end-bp_song-1
+    savetrd "main.trd","BP1.C",bp_song,bp_end-bp_song-1
+    savetrd "main.trd","MX1.C",dac_song,payload_end-dac_song
     ; All other images are sealed. Stage up to 255 TR-DOS sectors.
     org 0
     incbin "res/music/pulse.wav"

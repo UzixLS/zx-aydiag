@@ -18,9 +18,10 @@ begin:
     include "ui/menu.asm"
     include "audio/rtttl.asm"
     include "audio/etracker/decoder.asm"
-    include "audio/generator/waves.asm"
     include "platform/disk.asm"
     include "audio/generator/tables.asm"
+    include "audio/pcm_tables.asm"
+    include "audio/generator/waves.asm"
     display "Low RAM end ",$
     assert $ <= #8000
 
@@ -72,6 +73,7 @@ main:
     include "audio/generator/dac.asm"
     include "audio/generator/ula.asm"
     include "audio/pcm.asm"
+    include "audio/four.asm"
     include "audio/generator/sweep.asm"
     include "devices/registry.asm"
 end_code:
@@ -88,7 +90,12 @@ saa_song:
 bp_song:
     incbin "res/music/entertainer.rtttl"
     db 0
+bp_end:
+    align 256
+dac_song:
+    incbin "res/music/sidewalk.ad4"
 music_end:
+    assert music_end-dac_song == #c00
     assert $ <= #10000
     assert dual_song-single_song > 201
     assert {b single_song+100} > 0
@@ -104,6 +111,8 @@ footer equ saa_song-16
     export stack_top
     export begin
     export bp_song
+    export bp_end
+    export dac_song
     export saa_song
     export dual_song
     export disk_mode

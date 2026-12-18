@@ -133,7 +133,26 @@ read:
     ld i,a
     im 2
     ret
+; Filters receive IX = entry, A = nonzero sector count, DE = prefix.
+; Preserve BC, DE, IX and return Z to include this file in the list.
+single_page:
+    cp 65
+    jr c,matches
+    or a
+    ret
+matches:
+    ld a,(ix)
+    and #df
+    cp d
+    ret nz
+    ld a,(ix+1)
+    and #df
+    cp e
+    ret
 load:
+    ld bc,single_page
+filtered:
+    ld (.filter+1),bc
     ld (index),hl
     ld (prefix),de
     ld hl,key
@@ -156,14 +175,6 @@ load:
     ld hl,0
     push hl
 .loop:
-    ld a,(ix)
-    and #df
-    cp d
-    jr nz,.skip
-    ld a,(ix+1)
-    and #df
-    cp e
-    jr nz,.skip
     ld a,(ix+8)
     and #df
     cp 'C'
@@ -171,15 +182,9 @@ load:
     ld a,(ix+13)
     or a
     jr z,.skip
-    cp 65
-    jr c,.size_ok
-    ld a,d
-    cp 'C'
+.filter:
+    call single_page
     jr nz,.skip
-    ld a,e
-    cp 'V'
-    jr nz,.skip
-.size_ok:
     ld a,(count)
     cp c
     jr nz,.more
@@ -255,7 +260,7 @@ load:
     ld a,1
     ld (valid),a
     jp exit_load
-; Only CV files can occupy more than one 16K window. Code and screen
+; Only DAC files can occupy more than one 16K window. Code and screen
 ; banks (2,5) are never paged here. Prefer uncontended banks first.
 bank: db 0
 banks: db #10,#14,#16,#11
