@@ -13,6 +13,7 @@ finished:    db 0
 dirty:       db 0
 lock:        db 0
 again:       db 0
+on_done:     dw 0              ; optional navigation after one pass
 one_row:     db 0
 count:       db 0
 split:       db 0
@@ -61,8 +62,14 @@ dispatch:
     jr nz,.repeat
     ld a,(var_input_key)
     cp INPUT_KEY_ACT
-    ret nz
-    jp begin_test
+    jp z,restart
+    ld hl,(on_done)
+    ld a,h
+    or l
+    ret z
+    call invoke
+    ret z
+    jp restart
 .repeat:
     ld (again),a
     jp init_test
@@ -86,7 +93,13 @@ draw:
     ret z
     ld a,(repeat)
     or a
+    ret nz
+    ld hl,(on_done)
+    ld a,h
+    or l
     jp z,ui.done
+    INK theme.current.cursor
+    TEXT 22,1,"ENTER Again O/P Track   SPACE "
     ret
 
 refresh:
@@ -211,7 +224,17 @@ activate:
     ld (test),ix
     ld a,(selected)
     ld (kind),a
+    jr begin_test
+restart:
+    call suppress
+    call ui.back
+    xor a
+    ld (again),a
+    ld (finished),a
+    jp init_test.resume
 begin_test:
+    ld hl,0
+    ld (on_done),hl
     call suppress
     xor a
     ld (again),a
@@ -249,6 +272,15 @@ option:
     xor a
 .save:
     ld (hl),a
+    ld a,(state)
+    or a
+    jr z,.theme
+    ld a,1
+    ld (one_row),a
+    ld a,(selected)
+    ld c,a
+    jp menu_ui.highlight.row
+.theme:
     call theme.apply
     jp menu_ui.show
 

@@ -616,7 +616,9 @@ cmd_set_delay_next_note:
 cmd_end_of_track:
 
     call read_song_table
-
+    ld a,(looped)
+    or a
+    ret nz
     jp get_note_again
 
 ;==============================================
@@ -936,6 +938,9 @@ init:
 
     xor a
     ld (looped),a
+    ld (var_pattern_height+1),a
+    ld a,6
+    ld (var_tune_delay+1),a
     ld (var_module_start+1),hl
     call bc_eq_section
     ld (var_song_table+1),bc
@@ -1045,15 +1050,10 @@ var_patterns:
 song_table_get_loop:
     ld a,1
     ld (looped),a
+    ret
 
-var_song_table_loop:
-    ld hl,0
-    jr init_song_table
-
-;==============================================
+; The dispatcher owns Repeat, so each pass starts at the beginning.
 song_table_set_loop:
-
-    ld (var_song_table_loop+1),hl
     jr init_song_table
 
 ;==============================================

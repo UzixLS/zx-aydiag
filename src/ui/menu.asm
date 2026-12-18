@@ -98,6 +98,13 @@ highlight:
     ld a,(de)
     ld e,(ix+option_t.values)
     ld d,(ix+option_t.values+1)
+    push af
+    push de
+    ld l,18
+    ld de,fields.spaces
+    call ui.print
+    pop de
+    pop af
     ld l,18
     call ui.choice
 .cursor:

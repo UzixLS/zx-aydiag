@@ -4,14 +4,14 @@ track: db 0
 pointer: dw 0
 remain: dw 0
 init:
-    call outputs.init
     ld a,(disk_mode)
     or a
     jr nz,.disk
-    ld hl,sample_song+44
-    ld de,2400
-    jr .start
+    call dac.sine_output
+    ld hl,bp_song
+    jp rtttl.init.start
 .disk:
+    call outputs.init
     ld hl,track
     ld de,"CV"
     call playlist.load
@@ -82,6 +82,9 @@ stop:
     ret z
     jp dac.quiet
 step:
+    ld a,(disk_mode)
+    or a
+    jp z,rtttl.step
     call playlist.key
     jr z,.continue
     call stop
@@ -133,7 +136,14 @@ leave:
 draw:
     call playlist.draw
     INK theme.current.title
+    ld a,(disk_mode)
+    or a
+    jr z,.sine
     TEXT 6,2,"PCM  8 bit / 8000 Hz"
+    jr .profile
+.sine:
+    TEXT 6,2,"RTTTL / sine"
+.profile:
     INK theme.current.value
     ATXY 8,2
     ld a,(outputs.profile)

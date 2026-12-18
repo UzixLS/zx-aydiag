@@ -152,7 +152,15 @@ draw:
     jr z,.fixed
     ld a,(playlist.valid)
     or a
-    ret z
+    jr nz,.valid
+    INK theme.current.empty
+    ld hl,#58a0
+    ld b,64
+    call ui.fill
+    ld hl,#5940
+    ld b,255
+    jp ui.fill
+.valid:
     INK theme.current.title
     ATXY 5,2
     ld de,#c000+30
@@ -171,12 +179,12 @@ draw:
     ld a,(ay.active)
     cp 3
     jr z,.dual
-    TEXT 5,2,"LyraII8 (1991)"
+    TEXT 5,2,"LyraII8 (1991)        "
     INK theme.current.value
     TEXT 6,2,"Ziutek"
     jp .channels
 .dual:
-    TEXT 5,2,"LYRA II part 8 (2009)"
+    TEXT 5,2,"LYRA II part 8 (2009) "
     INK theme.current.value
     TEXT 6,2,"Ziutek, Voxel 3umf"
 .dual_meters:

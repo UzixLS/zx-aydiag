@@ -176,6 +176,15 @@ draw:
     ATXY 11,18
     call ui.number
     call report.counters
+    ld a,(ay.detected)
+    or a
+    jr nz,.result
+    ld a,(lines+2)
+    cp 255
+    jr nz,.result
+    INK theme.current.warning
+    TEXT 20,2,"Check PSG / bus readback"
+.result:
     ld a,(check.badchip)
     or a
     jp nz,report.failure

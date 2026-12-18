@@ -101,6 +101,8 @@ read:
 load:
     ld (index),hl
     ld (prefix),de
+    ld hl,key
+    ld (core.on_done),hl
 .reload:
     di
     xor a
@@ -217,6 +219,10 @@ pt3:
     inc hl : inc de
     djnz .tag
     ld e,(iy+4) : ld d,(iy+5)
+    ld hl,(size)
+    or a
+    sbc hl,de
+    jr c,exit_load
     call header
     jr nc,exit_load
     add ix,de
@@ -240,6 +246,9 @@ exit_load:
 ; Both Pro Tracker 3 and Vortex Tracker II headers share this layout.
 ; Carry set if the position list, loop point and pattern table fit.
 header:
+    ld a,d
+    cp #41
+    jr nc,.bad
     ld hl,201
     or a
     sbc hl,de
@@ -247,11 +256,20 @@ header:
     ld a,(ix+100)
     or a
     ret z
+    ld a,(ix+101)
+    ld l,a : ld h,0
+    ld bc,201
+    add hl,bc
+    or a
+    sbc hl,de
+    jr nc,.bad
     ld a,(ix+102)
     cp (ix+101)
     jr nc,.bad
     ld l,(ix+103) : ld h,(ix+104)
     ld a,h
+    cp #40
+    jr nc,.bad
     or a
     jr nz,.table
     ld a,l

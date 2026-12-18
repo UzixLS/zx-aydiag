@@ -66,7 +66,7 @@ boot:
     savetrd "main.trd","AY1.C",#c000,dual_song-#c000
     savetrd "main.trd","TS1.C",dual_song,saa_song-dual_song
     savetrd "main.trd","SA1.C",saa_song,bp_song-saa_song
-    savetrd "main.trd","BP1.C",bp_song,sample_song-bp_song-1
+    savetrd "main.trd","BP1.C",bp_song,payload_end-bp_song-1
     org #c000
     incbin "res/music/pulse.wav"
     assert $ <= #10000

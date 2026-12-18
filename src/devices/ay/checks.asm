@@ -2,6 +2,7 @@
 ; One bounded unit of work per frame. Results live until the next init.
 passes: dw 0
 errors: dw 0
+badpass: dw 0
 badchip: db 0
 badreg: db 0
 expected: db 0
@@ -29,6 +30,7 @@ clear:
     ld a,(core.again)
     or a
     ret nz
+    call report.erase
     xor a
     ld hl,passes
     ld de,passes+1
@@ -282,6 +284,11 @@ observe:
     ld a,h
     or l
     jr nz,.count
+    push hl
+    ld hl,(passes)
+    call increment
+    ld (badpass),hl
+    pop hl
     ld a,(ay.chip)
     inc a
     ld (badchip),a

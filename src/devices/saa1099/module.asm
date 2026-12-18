@@ -212,6 +212,10 @@ song:
     xor a
     ld (playlist.valid),a
     ld de,(playlist.size)
+    ld hl,30
+    or a
+    sbc hl,de
+    ret nc
     ld ix,#c000
     ld b,5
 .validate:
@@ -224,6 +228,11 @@ song:
     ld hl,(#c00a)
     or a
     ld de,#5445
+    sbc hl,de
+    ret nz
+    ld hl,(#c00c)
+    ld de,#6172
+    or a
     sbc hl,de
     ret nz
     ld hl,#c000

@@ -1,5 +1,24 @@
     module report
 ; Only changed counters, status cells and phase labels touch screen RAM.
+; Reset just the result area when manually rerunning a completed test.
+erase:
+    ld a,(painted)
+    or a
+    ret z
+    INK theme.current.text
+    ld h,15
+.row:
+    ld l,2
+    ld b,28
+.space:
+    ld a,' '
+    call ui.char
+    djnz .space
+    inc h
+    ld a,h
+    cp 21
+    jr c,.row
+    ret
 painted: db 0
 last_phase: db 0
 last_hardware: db 0
@@ -135,6 +154,10 @@ failure:
     INK theme.current.error
     TEXT 15,2,"FIRST ERROR"
     INK theme.current.text
+    TEXT 15,16,"Pass"
+    ld de,(check.badpass)
+    ATXY 15,21
+    call ui.number
     TEXT 16,2,"PSG"
     ld a,(check.badchip)
     call ui.nibble

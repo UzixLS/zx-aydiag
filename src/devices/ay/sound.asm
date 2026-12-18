@@ -335,7 +335,7 @@ draw:
     ld a,(which)
     inc a
     call ui.nibble
-    TEXT 6,10,"Channel "
+    TEXT 6,6,"    Channel "
     ld a,(tone.channel)
     add a,'A'
     call ui.char

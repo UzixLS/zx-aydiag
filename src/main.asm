@@ -78,8 +78,6 @@ saa_song:
 bp_song:
     incbin "res/music/mountain.rtttl"
     db 0
-sample_song:
-    incbin "res/music/pulse.wav",0,2444
 music_end:
     assert $ <= #10000
     assert dual_song-single_song > 201
@@ -95,7 +93,6 @@ footer equ saa_song-16
     export main
     export stack_top
     export begin
-    export sample_song
     export bp_song
     export saa_song
     export dual_song

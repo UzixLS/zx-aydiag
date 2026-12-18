@@ -281,7 +281,11 @@ draw:
     TEXT 6,2,"RTTTL"
     ld a,(playlist.valid)
     or a
-    ret z
+    jr nz,.valid
+    INK theme.current.text
+    TEXT 8,2,"                            "
+    ret
+.valid:
     INK theme.current.value
     ld de,(title)
     ATXY 8,2

@@ -168,9 +168,10 @@ def registers():
         z.choose(kind)
         finish(z)
         assert not z.val('check.errors',2)
+        z.mem[0x4101] = 123
         z.press('!')
         finish(z)
-        assert z.val('check.passes',2) == 1
+        assert z.mem[0x4101] == 123 and z.val('check.passes',2) == 1
     z = Spectrum(2,'stuck')
     z.choose(0)
     z.choose(15)
@@ -401,7 +402,7 @@ def playlists():
             assert bytes(v for _,_,v in z.out[1:-1]) == (BUILD.parent/'res/music/pulse.wav').read_bytes()[44:]
             cadence(z.out[1:-1], 440)
             assert z.out[-1][2] == 128
-            z.press('!')
+            assert z.val('core.finished')
         z.press('P')
         assert prefix.decode()+'TEST' in z.screen()
         assert z.val('playlist.valid')

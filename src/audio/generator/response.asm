@@ -17,35 +17,9 @@ start_ula:
     xor a
     jr software
 start_dac:
-    call outputs.init
-    call dac.quiet
-    ld a,(dac.scan)
-    push af
-    xor a
-    ld (dac.scan),a
-    call dac.route
-    pop af
-    ld (dac.scan),a
-    ld hl,(waves.shape)
-    push hl
-    ld hl,(waves.amplitude)
-    push hl
-    ld hl,(waves.offset)
-    push hl
-    xor a
-    ld (waves.shape),a
-    ld a,50
-    ld (waves.amplitude),a
-    ld a,128
-    ld (waves.offset),a
-    call waves.make
-    pop hl
-    ld (waves.offset),hl
-    pop hl
-    ld (waves.amplitude),hl
-    pop hl
-    ld (waves.shape),hl
+    call dac.sine_output
     ld a,1
+    jr software
 software:
     ld b,22
     jr begin
