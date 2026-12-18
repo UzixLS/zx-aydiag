@@ -21,7 +21,7 @@ class Root:
 
 class Spectrum:
     def __init__(self, chips=2, fault=None, binary='main', load=True, period=70908,
-                 simulator=CSimulator):
+                 simulator=CSimulator, tsfm_pro=False):
         self.labels = {k: int(v, 16) for k, v in re.findall(
             r'^([\w.]+): EQU 0x([\da-fA-F]+)', (BUILD / (binary+'.sym')).read_text(), re.M)}
         self.mem = SliceableMemory(out7ffd=0x10)
@@ -32,6 +32,8 @@ class Spectrum:
         self.psg = [bytearray(16), bytearray(16)]
         self.psg[0][7], self.psg[1][7] = 0x40, 0x80
         self.chip = self.reg = 0
+        self.tsfm_pro = tsfm_pro
+        self.saa_selected = False
         self.yamaha = set()
         self.key = ''
         self.border = self.out7ffd = self.outfffd = self.outfe = 0
@@ -82,11 +84,16 @@ class Spectrum:
         if port == 0x7ffd:
             self.mem.out7ffd(value)
         elif port == 0xfffd:
-            if value >= 254:
+            if self.tsfm_pro and value >= 0xf0:
+                self.saa_selected = not (value & 8)
+                self.chip = 1 - (value & 1)
+            elif self.saa_selected:
+                return
+            elif value >= 254:
                 self.chip = 255-value if self.chips == 2 else 0
             else:
                 self.reg = 0 if self.fault == 'alias' and value == 2 else value
-        elif port == 0xbffd and self.chips and self.reg < 16:
+        elif port == 0xbffd and not self.saa_selected and self.chips and self.reg < 16:
             self.writes.append((self.chip, self.reg, value))
             if callable(self.fault):
                 value = self.fault('write', self.chip, self.reg, value)

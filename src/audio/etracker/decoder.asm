@@ -30,7 +30,6 @@
 
     module etracker
 saa_noise_0_variable equ 3
-port_sound_address equ #01ff
 saa_register_amplitude_0:           equ $00 ; rrrrllll
 saa_register_amplitude_1:           equ $01 ; rrrrllll
 saa_register_amplitude_2:           equ $02 ; rrrrllll
@@ -51,12 +50,8 @@ saa_register_noise_enable:          equ $15 ; __543210
 saa_register_noise_generator_1_0:   equ $16 ; __11__00
 saa_register_envelope_generator_0:  equ $18 ; e_cfttts
 saa_register_envelope_generator_1:  equ $19 ; e_cfttts
-saa_register_sound_enable:          equ $1c ; ______re
-saa_se_channels_disabled:           equ  %00000000  ; all channels disabled
-saa_se_channels_enabled:            equ  %00000001  ; all channels enabled
-saa_se_generators_enabled:          equ  %00000000  ; all generators enabled
-saa_se_generators_reset:            equ  %00000010  ; all generators reset and synchronized (November 1986 datasheet)
 
+; One frame updates image. The SAA driver owns the hardware interface.
 etracker_play:
 
 var_delay:
@@ -220,28 +215,7 @@ var_noise_extended:                        ; set by cmd_extended_noise
     or b
     ld (image + saa_register_octave_1_0),a
 
-    ld bc,port_sound_address
-    ld de,saa_register_sound_enable * $100 + saa_se_channels_enabled
-    out (c),d
-    dec b                                   ; -> b = port_sound_data
-    out (c),e
-
-
-
-    ld hl,image + saa_register_envelope_generator_1
-    ld d,saa_register_envelope_generator_1  ; $19
-loop2:
-    inc b                                   ; -> b = port_sound_address
-    out (c),d
-    dec b                                   ; -> b = port_sound_data
-    ld a,(hl)
-    out (c),a
-    dec d
-
-    ret m                                   ; d = -1
-
-    dec hl
-    jr loop2
+    ret
 
 ;----------------------------------------------
 frequency_note:
@@ -993,11 +967,7 @@ loop5:
     add ix,de
     djnz loop5
 
-    ld de,saa_register_sound_enable * $100 + saa_se_generators_reset
-    ld bc,port_sound_address
-    out (c),d
-    dec b
-    out (c),e
+    ; The device driver has already reset and silenced the selected chip.
 
 ;----------------------------------------------
 read_song_table:

@@ -18,7 +18,7 @@ registry:
     device_t psg_menu.name,psg_menu.tests,psg_menu.options,core.noop,core.noop
     device_t ula.name,ula.tests,ula.options,core.noop,core.noop
     device_t outputs.name,outputs.tests,outputs.options,core.noop,core.noop,outputs.menu_ports
-    device_t saa.name,saa.tests,saa.options,core.noop,core.noop
+    device_t saa.name,saa.tests,saa.options,core.noop,core.noop,saa.menu_ports
     IFDEF TEST_DEVICE
     device_t dummy.name,dummy.tests,no_options,core.noop,core.noop
     ENDIF

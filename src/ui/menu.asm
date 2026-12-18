@@ -141,4 +141,12 @@ details:
     or l
     ret z
     jp (hl)
+
+; Shared read-only menu row, HL returns at the start of the value column.
+ports:
+    INK theme.current.text
+    TEXT 3,2,"Ports"
+    INK theme.current.value
+    ld l,18
+    ret
     endmodule

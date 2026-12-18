@@ -39,12 +39,11 @@ selected_ports:
     ret
 
 menu_ports:
-    INK theme.current.text
-    TEXT 3,2,"Ports"
+    call menu_ui.ports
+    push hl
     call selected_ports
     ex de,hl
-    INK theme.current.value
-    ATXY 3,18
+    pop hl
     ld b,4
 .loop:
     ld a,(de)

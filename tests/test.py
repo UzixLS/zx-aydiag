@@ -401,32 +401,108 @@ def music():
         silent(z)
 
 
+def saa_writes(z, pro):
+    """Decode one complete SAA session including selection and mute."""
+    addr, data = (0xfffd,0xbffd) if pro else (0x01ff,0x00ff)
+    trace = [(p,v) for _,p,v in z.out if p != 0x7ffd]
+    if pro:
+        assert trace[0] == (addr,0xf7) and trace[-1] == (addr,0xff)
+        trace = trace[1:-1]
+    assert len(trace)%2 == 0
+    assert all(p == (data if i%2 else addr) for i,(p,v) in enumerate(trace))
+    writes = [(a[1],b[1]) for a,b in zip(trace[::2],trace[1::2])]
+    valid = {*range(6), *range(8,14), 16,17,18,20,21,22,24,25,28}
+    assert all(r in valid for r,v in writes)
+    assert writes[-9:] == [(28,2),(24,0),(25,0)] + [(r,0) for r in reversed(range(6))]
+    assert not z.saa_selected and not z.writes
+    return writes
+
+
 def saa():
-    z = Spectrum()
-    z.choose(Root.SAA)
-    assert 'Device' not in z.screen() and 'Repeat' in z.screen()
-    z.choose(0)
-    z.out.clear()
-    z.press("!")
-    z.press("P")
-    z.press(" ")
-    def writes():
-        assert all(p == (0xff if i%2 else 0x1ff) for i,(_,p,_) in enumerate(z.out))
-        return [(a[2], b[2]) for a,b in zip(z.out[::2], z.out[1::2])]
-    assert (1, 0x99) in writes() and dict(writes())[28] == 2
-    z.out.clear()
-    z.choose(1)
-    finish(z,510)
-    assert [(r,v) for r,v in writes() if r<6 and v] == [
-        (r, v) for r in range(6) for v in (9,144)]
-    z.press(" ")
-    z.out.clear()
-    z.choose(2)
-    assert finish(z,7000) > 4000
-    assert {r for r,v in writes() if r<6 and v} == set(range(6))
-    assert dict(writes())[28] == 2
-    z.press(" ")
-    assert z.val("core.state") == 1
+    # The same Z80 player must drive both interfaces, including the TRD path.
+    for pro in (False,True):
+        z = Spectrum(tsfm_pro=True)
+        if pro:
+            z.mount((BUILD/'main.trd').read_bytes())
+            z.mem[z.labels['disk_mode']] = 1
+            z.choose(Root.THEME)
+        z.out.clear()
+        z.choose(Root.SAA)
+        assert 'Device          SAM #xxFF' in z.screen() and 'Repeat' in z.screen()
+        assert 'Ports           #01FF #00FF' in z.screen()
+        if pro:
+            z.choose(3)
+            assert 'Device          TSFM Pro' in z.screen()
+            assert 'Ports           #FFFD #BFFD' in z.screen()
+        z.choose(0)
+        assert 'Ports' not in z.screen() and 'Device' not in z.screen()
+        assert not z.out
+        z.press('!')
+        assert z.saa_selected == pro
+        z.press('P')
+        z.press('!')
+        assert (1,0x99) in saa_writes(z,pro)
+        z.out.clear()
+        z.press(' ')
+        assert not z.out
+        z.choose(1)
+        finish(z,510)
+        assert [(r,v) for r,v in saa_writes(z,pro) if r<6 and v] == [
+            (r, v) for r in range(6) for v in (9,144)]
+        z.press(' ')
+        z.out.clear()
+        z.choose(2)
+        assert finish(z,7000) > 4000
+        writes = saa_writes(z,pro)
+        assert {r for r,v in writes if r<6 and v} == set(range(6))
+        if pro:
+            assert writes == reference
+        else:
+            reference = writes
+        z.press(' ')
+        assert z.val('core.state') == 1
+        z.out.clear()
+        z.choose(0)
+        for _ in range(7):
+            z.press('A')
+        z.press('!')
+        assert not z.out and 'Spacing' in z.screen()
+        z.press('!')
+        for _ in range(60):
+            z.frame()
+        z.press(' ')
+        assert len({v for r,v in saa_writes(z,pro) if r==9}) == 2
+        z.press(' ')
+        z.press(' ')
+        z.choose(Root.SAA)
+        assert z.val('saa.device') == pro
+        z.out.clear()
+        z.choose(2)
+        z.press(' ')
+        saa_writes(z,pro)
+        if pro:
+            z.choose(4)  # Repeat reclaims the chip on the next pass.
+            z.out.clear()
+            z.choose(1)
+            finish(z,510)
+            saa_writes(z,pro)
+            z.out.clear()
+            z.frame()
+            assert z.saa_selected
+            z.press(' ')
+            saa_writes(z,pro)
+            z.choose(4)
+            z.out.clear()
+            z.choose(3)
+            assert 'Ports           #01FF #00FF' in z.screen() and not z.out
+            z.choose(1)
+            z.press(' ')
+            saa_writes(z,False)
+        z.press(' ')
+        z.choose(Root.AY)
+        z.choose(2)
+        finish(z)
+        assert z.writes and z.val('check.errors',2) == 0
 
 
 def playlists():

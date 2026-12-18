@@ -1,3 +1,4 @@
+    include "driver.asm"
     module saa
 name: db "SAA1099",0
 tests:
@@ -6,8 +7,21 @@ tests:
     test_t generator.song,song,play,music_screen,stop
     dw 0
 options:
+    option_t core.device_name,device,2,devices
     option_t core.repeat_name,core.repeat,2,core.boolean
     dw 0
+devices: dw sam,tsfm
+sam: db "SAM #xxFF",0
+tsfm: db "TSFM Pro",0
+ports: dw sam_ports,tsfm_ports
+sam_ports: db "#01FF #00FF",0
+tsfm_ports: db "#FFFD #BFFD",0
+menu_ports:
+    call menu_ui.ports
+    ld a,(device)
+    ld de,ports
+    jp ui.choice
+
 channel: dw 0
 pitch: dw 227
 octave: dw 3
@@ -15,7 +29,6 @@ left: dw 9
 right: dw 9
 mixer: dw 0
 noise: dw 0
-running: db 0
 pos: db 0
 timer: db 0
 track: db 0
@@ -38,33 +51,10 @@ d_name: db "D",0
 e_name: db "E",0
 f_name: db "F",0
 
-; SAM Coupe interface. D = address, A = data. No readback available.
-put:
-    ld bc,#01ff
-    out (c),d
-    dec b
-    out (c),a
-    ret
-stop:
-    ld a,2
-    ld d,#1c
-    call put
-    xor a
-    ld d,#18
-    call put
-    inc d
-    call put
-    ld d,5
-.clear:
-    call put
-    dec d
-    jp p,.clear
-    ret
-
 ; E = channel, H = packed R/L, L = octave, A = pitch.
 tone_on:
     push af
-    call stop
+    call prepare
     ld d,e
     ld a,h
     call put
@@ -111,8 +101,6 @@ both:
     jp put
 mask: db 1,2,4,8,16,32
 init:
-    xor a
-    ld (running),a
     ld hl,params
     ld a,8
     jp fields.init
@@ -125,18 +113,18 @@ step:
     ld hl,sweep_driver
     jp z,sweep.open
     call core.suppress
-    ld a,(running)
-    xor 1
-    ld (running),a
-    jr .apply
+    call core.refresh
+    ld a,(active)
+    or a
+    jp nz,stop
+    jr play_tone
 .change:
     call fields.key
     ret nc
-.apply:
     call core.refresh
-    ld a,(running)
+    ld a,(active)
     or a
-    jp z,stop
+    ret z
 play_tone:
     ld a,(right)
     rlca : rlca : rlca : rlca
@@ -151,9 +139,7 @@ play_tone:
     jp tone_on
 draw:
     call fields.draw
-    INK theme.current.text
-    TEXT 15,2,"SAM  #01FF / #00FF"
-    ld a,(running)
+    ld a,(active)
     jp fields.status
 
 channels:
@@ -247,6 +233,7 @@ song:
 .load:
     ld a,1
     ld (playlist.valid),a
+    call prepare
     jp etracker.init
 play:
     call playlist.key
@@ -255,6 +242,8 @@ play:
     or a
     ret z
     call etracker.etracker_play
+    ld hl,etracker.image+#19
+    call flush
     ld a,(etracker.looped)
     or a
     jp nz,core.finish
