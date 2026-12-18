@@ -98,7 +98,9 @@ class Spectrum:
 
     def frame(self, key=''):
         self.key = key
-        self.until('core.loop')
+        # A 255-sector PCM file may run in one dispatch (28 MHz delay loop).
+        pcm = self.val('core.pump', 2) == self.labels['pcm.pump']
+        self.until('core.loop', 65000000 if pcm else 1200000)
         assert self.r[27] == 2
 
     def press(self, key):

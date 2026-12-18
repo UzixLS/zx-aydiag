@@ -399,9 +399,12 @@ def playlists():
         assert z.val('playlist.valid') and z.val('playlist.count') == 2
         if device == 3:
             z.frame()
-            assert bytes(v for _,_,v in z.out[1:-1]) == (BUILD.parent/'res/music/pulse.wav').read_bytes()[44:]
-            cadence(z.out[1:-1], 440)
-            assert z.out[-1][2] == 128
+            samples = [e for e in z.out if e[1]==0xfffb]
+            assert bytes(v for _,_,v in samples[1:-1]) == (BUILD.parent/'res/music/pulse.wav').read_bytes()[44:]
+            delta = [b[0]-a[0] for a,b in zip(samples[1:-2],samples[2:-1])]
+            assert delta.count(442)==len(delta)-3 and max(delta)<650
+            assert samples[-1][2] == 128
+            assert [v for _,p,v in z.out if p==0x7ffd] == [20,22,17,16]*2
             assert z.val('core.finished')
         z.press('P')
         assert prefix.decode()+'TEST' in z.screen()
@@ -450,9 +453,37 @@ def disk_tracks():
         assert not z.val('playlist.valid') and 'Invalid file' in z.screen()
         z.press('P')
         assert z.val('playlist.valid') and names[i][:3] in z.screen()
-        assert bytes(z.mem[0xc000:0xc000+files[i].stat().st_size]) == files[i].read_bytes()
+        part = files[i].read_bytes()[:16384]
+        assert bytes(z.mem[0xc000:0xc000+len(part)]) == part
         z.press(' ')
         assert z.val('core.state') == 1
+
+
+def pcm_banks():
+    # A WAV from an external disk may not have passed through the importer.
+    for hz in (11025,4000,8000):
+        z = Spectrum()
+        z.mount((BUILD/'main.trd').read_bytes())
+        z.mem[z.labels['disk_mode']] = 1
+        i = z.disk.index(b'CV1     C',0,2048)
+        start = (z.disk[i+15]*16+z.disk[i+14])*256
+        z.disk[start+24:start+32] = hz.to_bytes(4, 'little')*2
+        z.choose(3)
+        z.choose(1)
+        if hz==11025:
+            assert 'Invalid file' in z.screen()
+            assert not z.val('playlist.valid')
+            continue
+        assert z.val('playlist.valid')
+        assert z.val('pcm.delay') == 0x3e
+        assert z.mem[z.labels['pcm.delay']+1] == (44 if hz==4000 else 16)
+        z.until('pcm.advance',5000000)
+        z.until('pcm.poll')
+        assert z.val('playlist.bank')==1
+        z.press(' ')
+        assert z.val('playlist.bank') == 0 and z.mem[0x5b5c] == 16
+        assert z.out[-1][2]==128
+        assert z.val('core.state')==1
 
 
 def response():
@@ -658,6 +689,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,disk_tracks,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)

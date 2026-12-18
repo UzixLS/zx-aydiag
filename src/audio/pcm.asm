@@ -34,6 +34,20 @@ init:
     ld a,(ix+42)
     or (ix+43)
     ret nz
+    ld hl,(#c018)
+    ld bc,(#c01c)
+    or a
+    sbc hl,bc
+    ret nz
+    ld hl,-8000
+    add hl,bc
+    ld a,h : or l
+    jr z,.rate
+    ld hl,-4000
+    add hl,bc
+    ld a,h : or l
+    ret nz
+.rate:
     ld hl,header
     ld b,40
 .loop:
@@ -60,23 +74,38 @@ init:
     ld bc,16
     ldir
     ld hl,delays
+    ld a,(#c018)
+    cp low 8000
+    jr z,.normal
+    ld hl,delays4
+.normal:
     ld a,(cpu_index)
     ld e,a : ld d,0
     add hl,de
     ld a,(hl)
     ld (delay+1),a
+    ld hl,pump.sample
+    or a
+    jr nz,.single
+    ld a,170
+    ld (delay+1),a
+    ld hl,slow
+.single:
+    ld (jump+1),hl
     ld hl,pump
     ld (core.pump),hl
     ret
 header: db "RIFF",#ff,#ff,#ff,#ff,"WAVEfmt "
     dd 16
     dw 1,1
-    dd 8000,8000
+    dw #ffff,0,#ffff,0
     dw 1,8
     db "data"
-delays: db 17,17,17,44,99,208
+delays:  db 16,16,16,43,98,207
+delays4: db 43,44,44,98,207,0
 stop:
     call synth.stop
+    call playlist.home
     ld a,(playlist.valid)
     or a
     ret z
@@ -99,12 +128,16 @@ step:
     ret nz
     jp core.finish
 
-; 168 + 16 * delay, independent of number of enabled output slots.
+; 186 + 16 * delay per sample. Test for bank wrap before polling
+; the keyboard so pausing exactly at #FFFF never resumes in ROM.
 pump:
     ld a,(var_input_key_last)
     or a
     jp nz,core.wait_frame
     di
+    ld a,(var_matrix)
+    xor 31
+    ld (compare+1),a
     ld hl,(pointer)
     ld de,(remain)
 .sample:
@@ -117,9 +150,13 @@ slots:
     ld a,d
     or e
     jp z,leave
+    bit 7,h
+    jp z,advance
+poll:
     xor a
     in a,(#fe)
     and 31
+compare:
     cp 31
     jr nz,leave
 delay:
@@ -127,7 +164,18 @@ delay:
 .wait:
     dec a
     jr nz,.wait
+jump:
     jp pump.sample
+slow:
+    ld a,255
+.loop:
+    dec a
+    jr nz,.loop
+    jp pump.sample
+advance:
+    call playlist.next_bank
+    ld hl,#c000
+    jp poll
 leave:
     ld (pointer),hl
     ld (remain),de
@@ -139,7 +187,10 @@ draw:
     ld a,(disk_mode)
     or a
     jr z,.sine
-    TEXT 6,2,"PCM  8 bit / 8000 Hz"
+    TEXT 6,2,"PCM  8 bit /      Hz"
+    ld de,(#c018)
+    ATXY 6,15
+    call ui.number
     jr .profile
 .sine:
     TEXT 6,2,"RTTTL / sine"

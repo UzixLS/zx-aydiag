@@ -168,9 +168,17 @@ load:
     cp 'C'
     jr nz,.skip
     ld a,(ix+13)
-    dec a
-    cp 64
-    jr nc,.skip
+    or a
+    jr z,.skip
+    cp 65
+    jr c,.size_ok
+    ld a,d
+    cp 'C'
+    jr nz,.skip
+    ld a,e
+    cp 'V'
+    jr nz,.skip
+.size_ok:
     ld a,(count)
     cp c
     jr nz,.more
@@ -215,11 +223,60 @@ load:
     ld b,a
     ld e,(ix+14)
     ld d,(ix+15)
+    xor a
+    ld (bank),a
+.chunk:
+    ld a,b
+    cp 65
+    jr c,.last
+    sub 64
+    push af
+    push de
+    ld b,64
     call read
+    pop de
+    jr nz,.failed
+    inc d : inc d : inc d : inc d
+    call next_bank
+    pop af
+    ld b,a
+    jr .chunk
+.failed:
+    pop af
+    call home
+    jp exit_load
+.last:
+    call read
+    push af
+    call home
+    pop af
     jp nz,exit_load
     ld a,1
     ld (valid),a
     jp exit_load
+; Only CV files can occupy more than one 16K window. Code and screen
+; banks (2,5) are never paged here. Prefer uncontended banks first.
+bank: db 0
+banks: db #10,#14,#16,#11
+home:
+    ld a,(bank)
+    or a
+    ret z
+    xor a
+    jr page_in
+next_bank:
+    ld a,(bank)
+    inc a
+page_in:
+    ld (bank),a
+    ld b,0 : ld c,a
+    ld hl,banks
+    add hl,bc
+    ld a,(hl)
+    ld (#5b5c),a
+    ld bc,#7ffd
+    out (c),a
+    ret
 pt3:
     call cursor
     call load

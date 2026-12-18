@@ -68,7 +68,8 @@ boot:
     savetrd "main.trd","TS1.C",dual_song,saa_song-dual_song
     savetrd "main.trd","SA1.C",saa_song,bp_song-saa_song
     savetrd "main.trd","BP1.C",bp_song,payload_end-bp_song-1
-    org #c000
+    ; All other images are sealed. Stage up to 255 TR-DOS sectors.
+    org 0
     incbin "res/music/pulse.wav"
-    assert $ <= #10000
-    savetrd "main.trd","CV1.C",#c000,$-#c000
+    assert $ <= 255*256
+    savetrd "main.trd","CV1.C",0,$

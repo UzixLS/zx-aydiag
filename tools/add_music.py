@@ -5,9 +5,10 @@ import struct
 
 
 def classify(path, data):
-    if not 0 < len(data) <= 16384:
-        raise ValueError(f'{path} must fit in one 16K page')
     extension = path.suffix.lower()
+    maximum = 255*256 if extension == '.wav' else 16384
+    if not 0 < len(data) <= maximum:
+        raise ValueError(f'{path} must contain 1..{maximum} bytes')
     if extension in ('.pt3', '.02ts', '.ts') and len(data) > 201:
         if data.endswith(b'02TS'):
             a, n, b, m = struct.unpack_from('<4sH4sH', data, len(data)-16)
@@ -22,11 +23,12 @@ def classify(path, data):
         if data.isascii() and data.count(b':') == 2:
             return 'BP'
     elif extension == '.wav':
-        header = b'WAVEfmt ' + struct.pack('<IHHIIHH',16,1,1,8000,8000,1,8) + b'data'
-        if (len(data)>44 and data[:4] == b'RIFF' and data[8:40] == header
+        headers = [b'WAVEfmt ' + struct.pack('<IHHIIHH',16,1,1,hz,hz,1,8) + b'data'
+                   for hz in (4000, 8000)]
+        if (len(data)>44 and data[:4] == b'RIFF' and data[8:40] in headers
                 and struct.unpack_from('<I',data,40)[0] == len(data)-44):
             return 'CV'
-        raise ValueError(f'{path} needs a 44-byte WAV header and 8-bit mono PCM, 8000 Hz')
+        raise ValueError(f'{path} needs a 44-byte WAV header and 8-bit mono PCM, 4000 or 8000 Hz')
     raise ValueError(f'Unsupported track or invalid header in {path}')
 
 
