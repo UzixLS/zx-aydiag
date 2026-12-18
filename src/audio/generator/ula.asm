@@ -5,7 +5,6 @@ tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,sequence,advance,show,stop
     test_t generator.song,rtttl.init,rtttl.step,rtttl.draw,stop
-    test_t response.name,response.start_ula,response.step,response.draw,stop
     dw 0
 options:
     option_t core.repeat_name,core.repeat,2,core.boolean
@@ -14,10 +13,11 @@ params:
     field_t generator.freq,synth.frequency,5000,0
     field_t generator.duty,synth.duty,99,0
     field_t fields.step_name,fields.step_size,3,fields.steps
+    field_t sweep.label,sweep.zero,0,sweep.setup_choice
 
 init:
     ld hl,params
-    ld a,3
+    ld a,4
     call fields.init
     call setup
     jp prepare
@@ -41,6 +41,10 @@ step:
     ld a,(var_input_key)
     cp INPUT_KEY_ACT
     jr nz,.adjust
+    ld a,(fields.index)
+    cp 3
+    ld hl,sweep_driver
+    jp z,sweep.open
     call core.suppress
     call core.refresh
     ld a,(synth.running)
@@ -129,4 +133,9 @@ show:
     TEXT 7,12,"/ 16"
     jp generator.clock_info
 sweep: dw 80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500
+
+sweep_driver: sweep_t sweep_start,sweep.dds,stop,1,1,5000,31,5000
+sweep_start:
+    call setup
+    jp prepare
     endmodule

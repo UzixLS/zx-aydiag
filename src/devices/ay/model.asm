@@ -4,9 +4,6 @@
     module model
 types: db 0,0
 identify:
-    ld a,(core.again)
-    or a
-    ret nz
     ld a,(ay.detected)
     ld b,a
     xor a

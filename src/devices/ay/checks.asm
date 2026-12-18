@@ -12,9 +12,20 @@ results: block 28,0            ; 0 untested, 1 OK, 2 fail
 phase: db 0                     ; 1 config / 2 bits / 3 addresses / 4 banks
 reg: db 0
 mask: db 0
+seen: db 0
 init:
     call clear
     call ay.probe
+    ; A selector that disappears during a run must still be exercised.
+    ld a,(core.again)
+    or a
+    ld a,(ay.active)
+    jr z,.save
+    ld hl,seen
+    or (hl)
+    ld (ay.active),a
+.save:
+    ld (seen),a
     call model.identify
     ld a,(core.kind)
     or a

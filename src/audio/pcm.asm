@@ -1,4 +1,4 @@
-; Canonical 44-byte WAV header. One unsigned byte per sample at 8 kHz.
+; Canonical 44-byte WAV header. One unsigned byte per sample at 4 or 8 kHz.
     module pcm
 track: db 0
 pointer: dw 0
@@ -65,10 +65,8 @@ init:
     ld (remain),de
     ld a,1
     ld (playlist.valid),a
-    call dac.quiet
-    xor a
-    ld (dac.current),a
-    call dac.route
+    ; Music holds the selected mask, independent of generator Scan.
+    call dac.fixed_route
     ld hl,synth.slots
     ld de,slots
     ld bc,16
@@ -131,13 +129,10 @@ step:
 ; 186 + 16 * delay per sample. Test for bank wrap before polling
 ; the keyboard so pausing exactly at #FFFF never resumes in ROM.
 pump:
-    ld a,(var_input_key_last)
+    ld a,(var_matrix)
     or a
     jp nz,core.wait_frame
     di
-    ld a,(var_matrix)
-    xor 31
-    ld (compare+1),a
     ld hl,(pointer)
     ld de,(remain)
 .sample:
@@ -156,7 +151,6 @@ poll:
     xor a
     in a,(#fe)
     and 31
-compare:
     cp 31
     jr nz,leave
 delay:
@@ -187,6 +181,13 @@ draw:
     ld a,(disk_mode)
     or a
     jr z,.sine
+    ld a,(playlist.valid)
+    or a
+    jr nz,.valid
+    TEXT 6,2,"                     "
+    TEXT 8,18,"    "
+    jr .profile
+.valid:
     TEXT 6,2,"PCM  8 bit /      Hz"
     ld de,(#c018)
     ATXY 6,15

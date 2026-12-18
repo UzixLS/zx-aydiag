@@ -21,6 +21,7 @@ erase:
     ret
 painted: db 0
 last_phase: db 0
+last_types: dw 0
 last_hardware: db 0
 last_errors: dw 0
 last_passes: dw 0
@@ -38,6 +39,7 @@ draw:
     ldir
     ld a,#ff
     ld (last_hardware),a
+    ld (last_types),a
     xor a
     ld (last_phase),a
     ld (last_errors),a
@@ -52,6 +54,16 @@ draw:
     INK theme.current.text
     TEXT 8,2,"PSG1"
     TEXT 9,2,"PSG2"
+    INK theme.current.text
+    TEXT 11,2,"+ Pass   ! Fail   - Untested"
+    call counters
+update:
+    ld hl,(last_types)
+    ld de,(model.types)
+    or a
+    sbc hl,de
+    jr z,.hardware
+    ld (last_types),de
     INK theme.current.value
     ATXY 8,7
     ld a,(model.types)
@@ -61,10 +73,7 @@ draw:
     ld a,(model.types+1)
     ld de,families
     call ui.choice
-    INK theme.current.text
-    TEXT 11,2,"+ Pass   ! Fail   - Untested"
-    call counters
-update:
+.hardware:
     ld a,(ay.detected)
     ld b,a
     ld a,(ay.shared)
@@ -225,10 +234,10 @@ row:
     djnz .loop
     ret
 families: dw absent,gi,ym,unknown
-absent: db "-",0
+absent: db "-        ",0
 gi: db "AY-3-891x",0
-ym: db "YM2149",0
-unknown: db "UNKNOWN",0
+ym: db "YM2149   ",0
+unknown: db "UNKNOWN  ",0
 hardware: dw none,first,second,both,single
 none: db "NO READBACK     ",0
 first: db "PSG 1 ONLY      ",0

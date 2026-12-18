@@ -62,7 +62,7 @@ main:
     include "audio/generator/ula.asm"
     include "audio/rtttl.asm"
     include "audio/pcm.asm"
-    include "audio/generator/response.asm"
+    include "audio/generator/sweep.asm"
     include "audio/etracker/decoder.asm"
     include "devices/registry.asm"
 end_code:

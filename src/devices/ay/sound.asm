@@ -21,6 +21,7 @@ params:
     field_t speed_name,envelope,65535,0
     field_t shape_name,shape,15,0
     field_t fields.step_name,fields.step_size,3,fields.steps
+    field_t sweep.label,sweep.zero,0,sweep.setup_choice
 period_steps: dw 1,1,10,100
 chip_name: db "PSG",0
 chan_name: db "Channel",0
@@ -50,14 +51,13 @@ init:
     cp 3
     ld a,1
     jr z,.two
-    xor a
-    ld (target),a
-.two:
-    ld (params+field_t.max),a
     ld a,(ay.chip)
     ld (target),a
+    xor a
+.two:
+    ld (params+field_t.max),a
     ld hl,params
-    ld a,10
+    ld a,11
     call fields.init
     xor a
     ld (running),a
@@ -66,6 +66,10 @@ step:
     ld a,(var_input_key)
     cp INPUT_KEY_ACT
     jr nz,.adjust
+    ld a,(fields.index)
+    cp 10
+    ld hl,sweep_driver
+    jp z,sweep.open
     call core.suppress
     ld a,(running)
     xor 1
@@ -153,6 +157,47 @@ play:
     ld a,e
     jp ay.put
 mask: db 1,8,9,0
+
+sweep_driver: sweep_t sweep_start,ay_tone,ay.silence,0,28,16000,31,16000
+sweep_start:
+    ld a,(target)
+    jp ay.select
+ay_tone:
+    ld de,(sweep.nominal)
+    call ay_div
+    push hl
+    ex de,hl
+    call ay_div
+    ld (sweep.actual),hl
+    pop hl
+    ld a,(tone.channel)
+    add a,a
+    ld d,a
+    ld a,l
+    call ay.put
+    inc d
+    ld a,h
+    call ay.put
+    ld a,(tone.channel)
+    ld c,a : ld b,0
+    ld hl,channel_masks
+    add hl,bc
+    ld a,(hl)
+    xor 63
+    ld d,7
+    call ay.put
+    ld a,c
+    add a,8
+    ld d,a
+    ld a,(tone.volume)
+    jp ay.put
+channel_masks: db 1,2,4
+ay_div:
+    ld hl,1
+    ld bc,110841-65536
+    jp sweep.divide
+
+
     endmodule
 
     module listen

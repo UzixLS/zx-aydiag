@@ -255,7 +255,7 @@ navigate:
 
 done:
     INK theme.current.cursor
-    TEXT 22,1,"ENTER Repeat       SPACE Back"
+    TEXT 22,1,"ENTER Repeat       SPACE Back "
     ret
 back:
     INK theme.current.cursor

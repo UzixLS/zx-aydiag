@@ -16,6 +16,7 @@ channel_field:
     field_t mask_name,channels,14,masks
     field_t scan_name,scan,1,core.boolean
     field_t fields.step_name,fields.step_size,3,fields.steps
+    field_t sweep.label,sweep.zero,0,sweep.setup_choice
 profile_label: db "Profile",0
 waveform: db "Waveform",0
 amp: db "Amplitude  %",0
@@ -55,7 +56,7 @@ init:
     ld (params+field_t.max),a
     ld (port_map),bc
     ld hl,params
-    ld a,9
+    ld a,10
     call fields.init
     call synth.init
     call load_profile
@@ -127,6 +128,10 @@ step:
     ld a,(var_input_key)
     cp INPUT_KEY_ACT
     jr nz,.edit
+    ld a,(fields.index)
+    cp 9
+    ld hl,sweep_driver
+    jp z,sweep.open
     call core.suppress
     call core.refresh
     ld a,(synth.running)
@@ -288,6 +293,9 @@ draw_mask:
     ret
 sine_output:
     call outputs.init
+    call fixed_route
+    jr make_sine
+fixed_route:
     call dac.quiet
     ld a,(dac.scan)
     push af
@@ -296,24 +304,38 @@ sine_output:
     call dac.route
     pop af
     ld (dac.scan),a
-    ld hl,(waves.shape)
-    push hl
+    ret
+make_sine:
     ld hl,(waves.amplitude)
     push hl
     ld hl,(waves.offset)
     push hl
-    xor a
-    ld (waves.shape),a
     ld a,50
     ld (waves.amplitude),a
     ld a,128
     ld (waves.offset),a
-    call waves.make
+    call sine_shape
     pop hl
     ld (waves.offset),hl
     pop hl
     ld (waves.amplitude),hl
+    ret
+sine_shape:
+    ld hl,(waves.shape)
+    push hl
+    xor a
+    ld (waves.shape),a
+    call waves.make
     pop hl
     ld (waves.shape),hl
     ret
+
+sweep_driver: sweep_t sweep_start,sweep.dds,stop,1,1,5000,31,5000
+sweep_start:
+    call synth.init
+    call fixed_route
+    ld a,(waves.shape)
+    cp 4
+    jp nc,sine_shape
+    jp waves.make
     endmodule

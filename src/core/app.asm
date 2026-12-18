@@ -4,6 +4,7 @@
 ; request redraw with refresh. finish marks the end of one pass.
 state:       db 0                 ; root, device menu, active test
 device:      dw 0
+parent:      dw 0                 ; one nested control panel
 test:        dw 0
 kind:        db 0                 ; device-local test index
 selected:    db 0
@@ -144,10 +145,28 @@ back:
     jp menu_ui.show
 .test:
     call stop
+    ld hl,(parent)
+    ld a,h
+    or l
+    jr z,.device
+    ld (test),hl
+    ld hl,0
+    ld (parent),hl
+    jp begin_test
+.device:
     ld a,1
     ld (state),a
     jp menu_ui.show
 
+; Open a device's nested test with the normal lifecycle.
+child:
+    push hl
+    call stop
+    ld hl,(test)
+    ld (parent),hl
+    pop hl
+    ld (test),hl
+    jp begin_test
 menu_key:
     ld a,(var_input_key)
     or a

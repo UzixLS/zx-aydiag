@@ -10,6 +10,7 @@ strides word 0
 base: dw 0
 count: db 0
 index: db 0
+resume_index: db 0
 previous: db #ff
 step_size: dw 0
 step_name: db "Adjust step",0
@@ -23,8 +24,10 @@ increments: dw 1,10,100,1000
 init:
     ld (base),hl
     ld (count),a
-    xor a
+    ld a,(resume_index)
     ld (index),a
+    xor a
+    ld (resume_index),a
     dec a
     ld (previous),a
     ret

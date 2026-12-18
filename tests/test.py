@@ -1,4 +1,5 @@
 """Headless integration checks. Only the disk BIOS and external hardware are mocked."""
+import sys
 from machine import BUILD, Spectrum
 from extra import themes, timing, live_edit, contention
 from skoolkit import tap2sna
@@ -157,8 +158,8 @@ def registers():
     for n,fault in [(1,None),(2,'missing')]:
         z = Spectrum(n,fault)
         z.choose(0)
-        z.choose(13)
-        z.choose(13)
+        z.choose(12)
+        z.choose(12)
         z.choose(0)
         finish(z)
         assert z.val('check.errors',2) > 0
@@ -174,7 +175,7 @@ def registers():
         assert z.mem[0x4101] == 123 and z.val('check.passes',2) == 1
     z = Spectrum(2,'stuck')
     z.choose(0)
-    z.choose(15)
+    z.choose(14)
     z.choose(2)
     finish(z)
     n = z.val('check.errors',2)
@@ -210,6 +211,23 @@ def families():
     z.choose(0)
     z.choose(1)
     assert 'UNKNOWN' in z.screen()
+    for repeat in (False, True):
+        z = Spectrum()
+        z.choose(0)
+        if repeat:
+            z.choose(14)
+        z.choose(1)
+        z.fault = 'missing'
+        z.yamaha = {0}
+        if repeat:
+            z.frame()
+            z.frame()
+            assert z.val('check.errors', 2)
+        else:
+            z.press('!')
+        assert z.screen().splitlines()[8][7:16].strip() == 'YM2149'
+        assert z.screen().splitlines()[9][7:16].strip() == '-'
+
 
 
 def bus():
@@ -230,7 +248,7 @@ def bus():
     for op, errors, retry in [('read',1,32), ('write',2,0)]:
         z = Spectrum()
         z.choose(0)
-        z.choose(15)
+        z.choose(14)
         z.choose(11)
         count = 0
 
@@ -336,7 +354,7 @@ def listening():
             z = Spectrum()
             z.choose(0)
             if wiring:
-                z.choose(14)
+                z.choose(13)
             z.choose(kind)
             seen = []
             levels = set()
@@ -456,7 +474,6 @@ def playlists():
 
 
 def disk_tracks():
-    import sys
     sys.path.insert(0, 'tools')
     from add_music import add_tracks
     music = BUILD.parent/'res'/'music'
@@ -483,6 +500,50 @@ def disk_tracks():
 
 
 def pcm_banks():
+    class FailedRead(Spectrum):
+        def write_port(self, r, port, value, offset):
+            super().write_port(r, port, value, offset)
+            if port & 255 == 0x37 and self.val('playlist.bank') == 2:
+                self.mem[0x5d0f] = 4
+
+    z = FailedRead()
+    z.mount((BUILD/'main.trd').read_bytes())
+    z.mem[z.labels['disk_mode']] = 1
+    z.choose(3)
+    sp, err = z.r[12], z.mem[0x5c3d:0x5c3f]
+    z.choose(1)
+    assert 'Invalid file' in z.screen() and not z.val('playlist.valid')
+    assert z.mem[0x5b5c] == 16 and z.val('playlist.bank') == 0
+    assert z.r[12] == sp and z.r[27] == 2 and z.mem[0x5c3d:0x5c3f] == err
+    assert [v for _,p,v in z.out if p==0x7ffd][-3:] == [20,22,16]
+    z.press(" ")
+    assert z.val('core.state') == 1
+
+    z = Spectrum()
+    z.mount((BUILD/'main.trd').read_bytes())
+    z.mem[z.labels['disk_mode']] = 1
+    z.choose(3)
+    z.choose(0)
+    z.press("O")
+    z.press("O")
+    for _ in range(6):
+        z.press("A")
+    z.press("O")
+    z.press("A")
+    z.press("P")
+    z.press(" ")
+    z.choose(1)
+    assert 'ABCD' in z.screen() and z.val('dac.scan') == 1
+    z.out.clear()
+    z.frame('K')
+    assert [port for _,port,_ in z.out] == [0xff0f,0xff1f,0xff4f,0xff5f]
+    z.frame('KM')  # Both keys share a column. The full matrix sees M.
+    assert z.val('core.state') == 1 and z.val('playlist.bank') == 0
+    z.frame()
+    z.disk[z.disk.index(b'CV1     C',0,2048)] = 1
+    z.choose(1)
+    assert 'No matching files' in z.screen() and ' Hz' not in z.screen()
+
     # A WAV from an external disk may not have passed through the importer.
     for hz in (11025,4000,8000):
         z = Spectrum()
@@ -509,28 +570,106 @@ def pcm_banks():
         assert z.val('core.state')==1
 
 
+def open_sweep(z, device):
+    z.choose(device)
+    z.choose(7 if device == 0 else 0)
+    for _ in range(z.val("fields.count")-1):
+        z.press("A")
+    assert "SETUP >" in z.screen()
+    z.press("!")
+    assert "Spacing" in z.screen()
+
+
+def sweep_controls():
+    sys.path.insert(0, 'tools')
+    from response import schedule
+    # Exercise all editable values with the keyboard first.
+    z = Spectrum()
+    open_sweep(z, 0)
+    for k in 'OOPAA':
+        z.press(k)
+    assert z.val('sweep.from', 2) == 30
+    z.press('P')
+    assert 'Step Hz ' in z.screen() and 'points' not in z.screen()
+    for k in 'APAO':
+        z.press(k)
+    assert z.val('sweep.increment', 2) == 101 and z.val('sweep.dwell', 2) == 49
+    z.press('!')
+    for _ in range(47):
+        z.frame()
+    assert z.val('sweep.nominal', 2) == 30
+    z.frame()
+    assert z.val('sweep.nominal', 2) == 131
+    z.press(' ')
+    z.press(' ')
+    z.press(' ')
+    open_sweep(z, 4)
+    assert z.val('sweep.from', 2) == 31 and z.val('sweep.to', 2) == 6300
+    z.press(' ')
+    z.press(' ')
+    z.press(' ')
+    open_sweep(z, 0)
+    assert z.val('sweep.from', 2) == 30 and z.val('sweep.to', 2) == 16000
+    # Even non-periodic shapes keep gain and bias when Sweep uses sine.
+    z = Spectrum()
+    z.choose(3)
+    z.choose(0)
+    z.press("O")
+    for field, val in [('waves.shape',5), ('waves.amplitude',0), ('waves.offset',160),
+                       ('dac.channels',14), ('dac.scan',1)]:
+        z.mem[z.labels[field]] = val
+    for _ in range(9):
+        z.press('A')
+    z.press('!')
+    z.press('!')
+    z.out.clear()
+    z.frame()
+    assert {v for _,_,v in z.out} == {160}
+    assert {p for _,p,_ in z.out} == {0xfff1,0xfff3,0xfff9,0xfffb}
+    z.press(' ')
+    assert z.val('waves.shape') == 5 and z.val('dac.scan') == 1
+    assert z.val('outputs.profile') == 7 and z.val('dac.channels') == 14
+    for device, name, lo, hi in [(0,'ay',28,16000),(1,'ula',1,5000),
+                                 (3,'dac',1,5000),(4,'saa',31,7800)]:
+        for n, spacing, step, start, end in [(0,'standard',2,hi,lo),
+                (1,'linear',837,hi,lo),(2,'log',99,hi,lo),(2,'log',8,lo,hi),
+                (2,'log',1,145,120),(1,'linear',1,hi,hi)]:
+            z = Spectrum()
+            open_sweep(z, device)
+            for field, value in [('from',start), ('to',end), ('spacing',n), ('dwell',2),
+                                 (['skip','increment','percent'][n],step)]:
+                z.place(z.labels['sweep.'+field], value.to_bytes(2,'little'))
+            z.press('!')
+            freqs = []
+            while not z.val('core.finished') and len(freqs) < 400:
+                freqs.append(z.val('sweep.nominal',2))
+                z.frame()
+                z.out.clear()
+            assert z.val('core.finished')
+            assert list(dict.fromkeys(freqs)) == list(schedule(name,start,end,spacing,step))
+
+
 def response():
-    import sys
     import wave
     sys.path.insert(0, 'tools')
     import numpy as np
-    from response import CENTRES, measure, export
+    from response import CENTRES, measure, export, schedule
 
-    for device, test, total in [(0,12,28),(1,3,23),(2,3,23),(3,2,23),(4,3,24)]:
+    for device, total in enumerate([28, 23, 23, 23, 24]):
         z = Spectrum()
-        z.choose(device)
-        z.choose(test)
+        open_sweep(z, device)
         z.press('!')
-        assert z.val('response.hold')
+        z.press('!')
+        assert z.val('sweep.hold')
         z.press('P')
-        assert z.val('response.nominal',2) == 40
+        assert z.val('sweep.nominal',2) == 40
         z.press('O')
         z.press('!')
         seen = []
         regs = {}
         while not z.val('core.finished') and len(seen) <= 1500:
-            f = z.val('response.actual',2)
-            seen.append(z.val('response.nominal',2))
+            f = z.val('sweep.actual',2)
+            seen.append(z.val('sweep.nominal',2))
             if device == 0:
                 period = z.psg[0][0]+256*z.psg[0][1]
                 assert abs(1773450/(16*period)-f) <= .51
@@ -543,6 +682,16 @@ def response():
         assert list(dict.fromkeys(seen)) == list(CENTRES[:total])
         assert z.val('core.finished') and not z.val('synth.running')
         silent(z)
+        assert z.screen().splitlines()[-2].strip().endswith('Back')
+        assert not z.screen().splitlines()[-1].strip()
+        z.press('!')
+        assert 'RUNNING' in z.screen() and z.val('sweep.nominal',2) == 31
+        z.press(' ')
+        assert not z.val('core.parent',2) and 'SETUP >' in z.screen()
+        assert z.val('fields.index') == z.val('fields.count') - 1
+        assert z.val('core.state') == 2 and not z.val('synth.running')
+        z.press(' ')
+        assert z.val('core.state') == 1
     # End-to-end test of the external analyzer. Known -6.02 dB shelf,
     # stereo gain difference, a third harmonic and an unknown recording offset.
     rate = 24000
@@ -563,13 +712,32 @@ def response():
     export(path, result)
     assert path.with_suffix('.svg').is_file()
 
+    # Distinguish neighbouring steps by their peak frequency. A simple
+    # +/-10 percent match can lock one or more points early or late.
+    rate2 = 12000
+    for spacing, stride, first, last in [('linear',10,1000,2000),
+                                         ('linear',100,1000,2000), ('log',1,2000,1100)]:
+        hz = schedule('dac',first,last,spacing,stride)
+        levels = np.where(np.arange(len(hz))%2, .5, .25)
+        t = np.arange(round(rate2*.504))/rate2
+        y = (np.sin(2*np.pi*hz[:,None]*t)*levels[:,None]).ravel()
+        y = np.concatenate((np.zeros(rate2//10), y))
+        synthetic = BUILD/'linear.wav'
+        with wave.open(str(synthetic),'wb') as stream:
+            stream.setparams((1,2,rate2,0,'NONE',''))
+            stream.writeframes((y*32767).astype('<i2').tobytes())
+        result = measure(synthetic,'dac',frames=25,from_hz=first,to_hz=last,
+                         spacing=spacing,step=stride)
+        assert np.allclose([r[2][0] for r in result], 20*np.log10(levels), atol=.3)
+        assert np.allclose([r[1] for r in result], hz, atol=.3)
+
     # Build a WAV from emulated OUT timestamps, holding each DAC code
     # until the next sample. Recover all points, including the expected
     # high-frequency attenuation of a zero-order hold.
     z = Spectrum()
-    z.choose(3)
+    open_sweep(z, 3)
     z.out.clear()
-    z.choose(2)
+    z.press('!')
     finish(z)
     ports = np.array([(t,v) for t,p,v in z.out if p==0xfffb])
     times = (ports[:,0]-ports[0,0])/3546900
@@ -611,6 +779,28 @@ def rtttl_pitch():
             z.frame()
             z.press(' ')
             assert z.val('core.state')==1 and not z.val('synth.running')
+
+
+    # Check every note against equal temperament, from actual OUT times.
+    notes = [74,75,76,84,76,84,76,84,84,86,87,88,84,86,88,83,86,84,None,
+             74,75,76,84,76,84,76,84,None,81,79,78,81,84,88,86,84,81,86]
+    for disk in (False, True):
+        z = Spectrum(period=71680)
+        if disk:
+            z.mount((BUILD/'main.trd').read_bytes())
+            z.mem[z.labels['disk_mode']] = 1
+        z.choose(1)
+        z.choose(2)
+        for midi in notes:
+            z.out.clear()
+            z.frame()
+            stamps = [b[0] for a,b in zip(z.out,z.out[1:]) if b[2]&16 and not a[2]&16]
+            if midi is None:
+                assert not stamps
+            else:
+                hz = (len(stamps)-1)*3584000/(stamps[-1]-stamps[0])
+                assert abs(hz-440*2**((midi-69)/12)) < 1
+        assert z.val('core.finished') and z.out[-1][2] == 7
 
 
 def cadence(trace, cycles=250):
@@ -712,6 +902,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,families,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,families,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,sweep_controls,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)

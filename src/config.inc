@@ -24,6 +24,19 @@ draw    word
 stop    word
     ENDS
 
+    ; A sweep borrows a generator's route. prepare is called once,
+    ; play reads sweep.nominal and returns the realized Hz in sweep.actual.
+    STRUCT sweep_t
+prepare word
+play    word
+stop    word
+soft    byte         ; 1 = DDS sample clock, 0 = frame clock
+minimum byte
+maximum word
+first   word
+last    word
+    ENDS
+
     STRUCT option_t
 name    word
 addr    word

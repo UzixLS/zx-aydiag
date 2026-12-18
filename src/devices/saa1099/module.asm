@@ -4,7 +4,6 @@ tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,channels,next,show,stop
     test_t generator.song,song,play,music_screen,stop
-    test_t response.name,response.start_saa,response.step,response.draw,stop
     dw 0
 channel: dw 0
 pitch: dw 227
@@ -25,6 +24,7 @@ params:
     field_t rvol,right,15,0
     field_t tone.mix_name,mixer,3,tone.mixes
     field_t noise_label,noise,2,0
+    field_t sweep.label,sweep.zero,0,sweep.setup_choice
 frequency: db "Frequency code",0
 oct: db "Octave",0
 lvol: db "Left level",0
@@ -111,12 +111,16 @@ init:
     xor a
     ld (running),a
     ld hl,params
-    ld a,7
+    ld a,8
     jp fields.init
 step:
     ld a,(var_input_key)
     cp INPUT_KEY_ACT
     jr nz,.change
+    ld a,(fields.index)
+    cp 7
+    ld hl,sweep_driver
+    jp z,sweep.open
     call core.suppress
     ld a,(running)
     xor 1
@@ -130,6 +134,7 @@ step:
     ld a,(running)
     or a
     jp z,stop
+play_tone:
     ld a,(right)
     rlca : rlca : rlca : rlca
     ld hl,left
@@ -267,4 +272,63 @@ music_screen:
     INK theme.current.value
     TEXT 8,2,"A  B  C  D  E  F   R/L"
     ret
+
+sweep_driver: sweep_t core.noop,saa_tone,stop,0,31,7800,31,6300
+saa_tone:
+    ld de,(sweep.nominal)
+    ld hl,0
+    ld bc,15625
+    xor a
+.scale:
+    push af
+    push hl
+    push bc
+    call sweep.divide
+    ld a,h
+    or a
+    jr nz,.ready
+    pop bc
+    pop hl
+    pop af
+    sla c : rl b
+    adc hl,hl
+    inc a
+    jr .scale
+.ready:
+    cp 2
+    jr c,.valid
+    ld hl,511
+.valid:
+    ex de,hl
+    pop bc
+    pop hl
+    push de
+    call sweep.divide
+    ld (sweep.actual),hl
+    pop de
+    pop af
+    ld h,a
+    ld a,e
+    cpl
+    ld l,a
+    ld de,(saa.pitch)
+    push de
+    ld (saa.pitch),a
+    ld a,(saa.octave)
+    push af
+    ld a,h
+    ld (saa.octave),a
+    ld a,(saa.mixer)
+    push af
+    xor a
+    ld (saa.mixer),a
+    call saa.play_tone
+    pop af
+    ld (saa.mixer),a
+    pop af
+    ld (saa.octave),a
+    pop hl
+    ld (saa.pitch),hl
+    ret
+
     endmodule

@@ -13,6 +13,35 @@ CENTRES = np.loadtxt(Path(__file__).resolve().parents[1] / 'res/sweep.txt')
 POINTS = {'ay': 28, 'saa': 24, 'dac': 23, 'ula': 23}
 
 
+def schedule(device, from_hz=31, to_hz=None, spacing='standard', step=None):
+    """Match the integer steps, rounding and endpoint clipping on the Z80."""
+    lower, upper = {'ay': (28,16000), 'saa': (31,7800)}.get(device, (1,5000))
+    if to_hz is None:
+        to_hz = int(CENTRES[POINTS[device]-1])
+    if not (lower <= from_hz <= upper and lower <= to_hz <= upper):
+        raise ValueError(f'Frequency outside {lower}..{upper} Hz')
+    if step is None:
+        step = {'standard': 1, 'linear': 100, 'log': 12}[spacing]
+    if not 1 <= step <= {'standard': 12, 'linear': 16000, 'log': 100}[spacing]:
+        raise ValueError(f'Invalid {spacing} step')
+    direction = 1 if from_hz < to_hz else -1
+    grid = CENTRES[::direction].astype(int).tolist()
+    points = [from_hz]
+    while points[-1] != to_hz:
+        f = points[-1]
+        if spacing == 'standard':
+            ahead = [g for g in grid if (g-f)*direction > 0]
+            nxt = ahead[step-1] if len(ahead) >= step else to_hz
+        elif spacing == 'linear':
+            nxt = f + direction*step
+        else:
+            denominator = 100 if direction > 0 else 100 + step
+            delta = max(1, (f*step + denominator//2)//denominator)
+            nxt = f + direction*delta
+        points.append(min(nxt, to_hz) if direction > 0 else max(nxt, to_hz))
+    return np.array(points)
+
+
 def read(path):
     with wave.open(str(path), 'rb') as src:
         rate, channels, width = src.getframerate(), src.getnchannels(), src.getsampwidth()
@@ -27,23 +56,35 @@ def read(path):
     return rate, samples.reshape(-1, channels).astype(float) / 2**(8*width-1)
 
 
-def locate(rate, data, tones):
+def locate(rate, data, tones, dwell):
     # Find whole stable notes, allowing leading silence and accumulated timing drift.
-    hop = round(rate * .05)
+    hop = max(1, round(rate * dwell * .05))
     length = hop * 4
     channel = data[:, np.argmax(np.std(data, axis=0))]
-    if len(channel) < len(tones)*rate*.94:
+    if len(channel) < len(tones)*rate*dwell*.94:
         raise ValueError('Recording is too short for this sweep')
     kernel = np.hanning(length)
     estimates = []
     for pos in range(0, len(channel)-length+1, hop):
         part = channel[pos:pos+length]
-        spectrum = np.abs(np.fft.rfft((part-part.mean())*kernel))
-        estimates.append(spectrum.argmax()*rate/length)
-    matches = np.abs(np.array(estimates)[None, :]/tones[:, None]-1) < .105
+        spectrum = np.abs(np.fft.rfft((part-part.mean())*kernel, n=2*length))
+        peak = int(spectrum.argmax())
+        # Interpolate a log spectrum to separate narrowly spaced steps.
+        offset = 0
+        if 0 < peak < len(spectrum)-1:
+            a, b, c = np.log(np.maximum(spectrum[peak-1:peak+2], 1e-14))
+            if a+c < 2*b:
+                offset = .5*(a-c)/(a-2*b+c)
+        estimates.append((peak+offset)*rate/(2*length))
+    # Sample the contour at most 64 times. This also bounds the memory
+    # needed to find a long, densely spaced sweep.
+    indices = np.linspace(0, len(tones)-1, min(64, len(tones)), dtype=int)
+    distances = np.abs(np.array(estimates)[None, :]/tones[indices, None]-1)
+    matches = np.maximum(0, 1-distances/.105)**2
     best, start, step = 0, 0, 0
-    for interval in np.arange(.95, 1.091, .0025):
-        widths = np.rint((np.arange(len(tones))[:, None] + np.arange(.2, .81, .1))
+    intervals = np.arange(.95*dwell, 1.09*dwell+.01, dwell*min(.0025, .15/len(tones)))
+    for interval in sorted(intervals, key=lambda dt: abs(dt-dwell)):
+        widths = np.rint((indices[:, None] + np.arange(.2, .81, .1))
                          * interval*rate/hop - 2).astype(int)
         count = len(estimates)-widths.max()
         if count <= 0:
@@ -53,22 +94,30 @@ def locate(rate, data, tones):
             for offset in offsets:
                 score += row[offset:offset+count]
         if score.max() > best:
-            best, start, step = score.max(), int(score.argmax())*hop/rate, interval
-    if best < len(tones)*4:
+            best = score.max()
+            choices = np.flatnonzero(score == best)
+            start, step = choices[len(choices)//2]*hop/rate, interval
+    if best < len(indices)*3:
         raise ValueError('No matching complete sweep found. Check device, levels and recording speed')
     return start, step
 
 
-def measure(path, device):
+def measure(path, device, frames=50, **settings):
+    tones = schedule(device, **settings)
+    dwell = frames/50
+    if not 1 <= frames <= 200 or dwell*tones.min() < 12:
+        raise ValueError('Use 1..200 frames and at least 12 periods at the lowest frequency')
+    if len(tones) > 512:
+        raise ValueError('Use a bigger step or split the sweep into groups of up to 512 points')
     rate, data = read(path)
-    tones = CENTRES[:POINTS[device]]
     if rate < 2.2*tones.max():
         raise ValueError('Sample rate too low for the requested sweep')
-    start, interval = locate(rate, data, tones)
+    expected = 110841/np.floor(110841/tones+.5) if device == 'ay' else tones
+    start, interval = locate(rate, data, expected, dwell)
     rows = []
     for i, target in enumerate(tones):
         centre = round(rate*(start+(i+.5)*interval))
-        radius = round(rate*.23)
+        radius = round(rate*.23*dwell)
         part = data[centre-radius:centre+radius]
         window = np.hanning(len(part))
         size = 1 << (len(part)*8-1).bit_length()
@@ -79,15 +128,17 @@ def measure(path, device):
         amplitude = band[peak]*2/window.sum()
         level = 20*np.log10(np.maximum(1e-8, amplitude))
         rows.append((target, (lo+peak)*rate/size, level, np.max(abs(part),axis=0) >= .9999))
-    reference = rows[list(tones).index(1000)][2]
+    reference = rows[np.argmin(abs(tones-1000))][2]
     return [(f, measured, level, level-reference, clip) for f,measured,level,clip in rows]
 
 
 def export(path, rows):
-    reference = next(row[2] for row in rows if row[0] == 1000)
+    ref_hz, _, reference, *_ = min(rows, key=lambda row: abs(row[0]-1000))
+    ref_name = '1 kHz' if ref_hz == 1000 else f'{int(ref_hz)} Hz'
+    column = 'dB_relative_1k' if ref_hz == 1000 else f'dB_relative_{int(ref_hz)}Hz'
     with path.with_suffix('.csv').open('w', newline='') as dest:
         out = csv.writer(dest)
-        out.writerow(['channel','nominal_hz','measured_hz','dBFS','dB_relative_1k','clipped'])
+        out.writerow(['channel','nominal_hz','measured_hz','dBFS',column,'clipped'])
         for target, freq, level, relative, clip in rows:
             for c, value in enumerate(level):
                 out.writerow([c+1, int(target), round(freq,2), round(value,2),
@@ -95,14 +146,17 @@ def export(path, rows):
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="960" height="490" '
            'font-family="sans-serif" font-size="14" fill="#192844">',
            '<rect width="100%" height="100%" fill="#f7fafc"/>',
-           '<text x="60" y="28" font-size="19">AYDiag   /   Frequency response   ·   dB re 1 kHz</text>']
+           f'<text x="60" y="28" font-size="19">AYDiag   /   Frequency response   ·   dB re {ref_name}</text>']
+    low = min(25, min(row[0] for row in rows))
     def x(hz):
-        return 64+842*np.log(hz/25)/np.log(20000/25)
+        return 64+842*np.log(hz/low)/np.log(20000/low)
 
     def y(db):
         return 150-6*np.clip(db,-48,12)
 
-    for hz in (31,63,125,250,500,1000,2000,4000,8000,16000):
+    for hz in (4,8,16,31,63,125,250,500,1000,2000,4000,8000,16000):
+        if hz < low:
+            continue
         svg.append(f'<path d="M{x(hz)} 78V438" stroke="#dee5ec"/>'
                    f'<text x="{x(hz)}" y="460" text-anchor="middle">{hz}</text>')
     for db in range(-48,13,6):
@@ -112,7 +166,7 @@ def export(path, rows):
         color = ['#1557ba','#b2461a'][c]
         if ref < -85:
             continue
-        svg.append(f'<text x="{60+280*c}" y="57" fill="{color}">CH {c+1}   ·   1 kHz = {ref:.1f} dBFS</text>')
+        svg.append(f'<text x="{60+280*c}" y="57" fill="{color}">CH {c+1}   ·   {ref_name} = {ref:.1f} dBFS</text>')
         points = ' '.join(f'{x(f):.2f},{y(rel[c]):.2f}' for _,f,_,rel,_ in rows)
         svg.append(f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2"/>')
         for _,f,_,rel,clip in rows:
@@ -127,9 +181,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('device', choices=POINTS)
     parser.add_argument('recording', type=Path)
+    parser.add_argument('--from-hz', type=int, default=31)
+    parser.add_argument('--to-hz', type=int)
+    parser.add_argument('--spacing', choices=['standard','linear','log'], default='standard')
+    parser.add_argument('--step', type=int, help='grid points, Hz or percent')
+    parser.add_argument('--frames', type=int, default=50, help='dwell in 20 ms frames')
     args = parser.parse_args()
     try:
-        result = measure(args.recording, args.device)
+        result = measure(args.recording, args.device, args.frames, from_hz=args.from_hz,
+                         to_hz=args.to_hz, spacing=args.spacing, step=args.step)
         export(args.recording, result)
         if any(np.any(row[-1]) for row in result):
             print('Clipping detected. Lower recording level and repeat.')
