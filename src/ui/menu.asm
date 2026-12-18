@@ -36,7 +36,7 @@ show:
     ld a,(core.state)
     or a
     jr z,.root
-    call details
+    call ports
     jr .footer
 .root:
     ld a,(core.count)
@@ -101,15 +101,9 @@ highlight:
     ld a,(de)
     ld e,(ix+option_t.values)
     ld d,(ix+option_t.values+1)
-    push af
-    push de
-    ld l,18
-    ld de,fields.spaces
-    call ui.print
-    pop de
-    pop af
     ld l,18
     call ui.choice
+    call pad_value
 .cursor:
     ld a,(core.selected)
     cp c
@@ -132,21 +126,32 @@ highlight:
     jp nz,.row
     ret
 
-; Draw read-only device information on menu entry and after an edit.
-details:
+; The device supplies only the value. The menu owns placement, colour
+; and cleanup on entry, return from a test or a device option change.
+ports:
     ld ix,(core.device)
-    ld l,(ix+device_t.details)
-    ld h,(ix+device_t.details+1)
+    ld l,(ix+device_t.ports)
+    ld h,(ix+device_t.ports+1)
     ld a,h
     or l
     ret z
-    jp (hl)
-
-; Shared read-only menu row, HL returns at the start of the value column.
-ports:
+    push hl
     INK theme.current.text
     TEXT 3,2,"Ports"
     INK theme.current.value
     ld l,18
-    ret
+    pop ix
+    call .render
+    jr pad_value
+.render:
+    jp (ix)
+
+; Overwrite only the unused tail of the 12-column value field.
+pad_value:
+    ld a,l
+    cp 30
+    ret nc
+    ld a,' '
+    call ui.char
+    jr pad_value
     endmodule

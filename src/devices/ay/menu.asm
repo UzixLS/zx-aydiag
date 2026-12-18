@@ -35,4 +35,7 @@ sound: db "Sound test",0
 compare: db "Channel comparison",0
 generator: db "Signal generator",0
 song: db "Music test",0
+menu_ports:
+    ld de,psg_ports
+    jp ui.print
     endmodule

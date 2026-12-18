@@ -33,24 +33,21 @@ put:
     out (#fe),a
     ret
 
+menu_ports:
+    call ui.literal
+    db "#FE.",0
+pin:
+    ld a,(device)
+    neg
+    add a,4
+    jp ui.nibble
+
 music_draw:
     call rtttl.draw
     ATXY 4,2
-    jr output
-title:
-    ATXY 3,2
 output:
     INK theme.current.title
     ld a,(device)
     ld de,devices
-    call ui.choice
-    ld l,14
-    call ui.literal
-    db "#FE.",0
-    ld a,(device)
-    or a
-    ld a,'4'
-    jp z,ui.char
-    ld a,'3'
-    jp ui.char
+    jp ui.choice
     endmodule

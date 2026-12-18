@@ -18,7 +18,7 @@ tests   word
 options word
 enter   word
 leave   word
-details word 0       ; optional menu information, refreshed after option changes
+ports   word 0       ; optional value renderer, HL points to the Ports column
     ENDS
 
     STRUCT test_t

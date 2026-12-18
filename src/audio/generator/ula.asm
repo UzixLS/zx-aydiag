@@ -61,7 +61,6 @@ draw:
     call fields.draw
     jp generator.actual
 .full:
-    call title
     call fields.draw
     call generator.clock_info
 .status:
@@ -99,7 +98,8 @@ note:
     ld (synth.duration),hl
     ret
 show:
-    call title
+    ATXY 3,2
+    call output
     INK theme.current.text
     TEXT 7,2,"Step"
     ld a,(position)

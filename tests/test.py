@@ -127,6 +127,7 @@ def navigation():
     z = Spectrum(binary='test')
     dummy = 4  # Extra registry entry before the root options.
     z.choose(dummy)
+    assert 'Ports' not in z.screen()
     z.press("P")
     assert z.val("core.selected") == 16
     z.press("O")
@@ -738,6 +739,7 @@ def open_sweep(z, device, tape=False):
     assert "SETUP >" in z.screen()
     z.press("!")
     assert "Spacing" in z.screen()
+    assert 'Ports' not in z.screen() and 'Device' not in z.screen()
 
 
 def sweep_controls():
@@ -971,6 +973,40 @@ def cadence(trace, cycles=250):
     assert {b[0]-a[0] for a,b in zip(trace,trace[1:])} == {cycles}
 
 
+def menu_ports():
+    # The same read-only row belongs to every device menu, in both palettes.
+    cases = [
+        (Root.AY,  7, 'PSG',       ['#FFFD #BFFD']*3),
+        (Root.ULA, 0, 'Frequency', ['#FE.4', '#FE.3']),
+        (Root.DAC, 0, 'Waveform',  ['FB','DD','B3','DF','0F 4F','FB 4F',
+                                   '0F 1F 4F 5F','F1 F3 F9 FB']),
+        (Root.SAA, 0, 'Channel',   ['#01FF #00FF','#FFFD #BFFD']),
+    ]
+    for night, text, value in [(False,0x38,0x39), (True,7,6)]:
+        for device, generator, first, ports in cases:
+            z = Spectrum()
+            if night:
+                z.choose(Root.THEME)
+            z.out.clear()
+            z.choose(device)
+            assert not z.out
+            for port in ports:
+                expected = ('  Ports           '+port).ljust(32)
+                assert z.screen().splitlines()[3] == expected
+                assert z.mem[0x5800+3*32+2] == text
+                assert z.mem[0x5800+3*32+18] == value
+                z.choose(generator)
+                panel = z.screen()
+                assert not any(word in panel for word in ('Ports','Device','#FE.','#FFFD','#01FF'))
+                assert panel.splitlines()[5][2:].startswith(first) and z.val('fields.index') == 0
+                z.press(' ')
+                assert z.screen().splitlines()[3] == expected
+                z.out.clear()
+                z.option()
+                assert not z.out
+            assert z.screen().splitlines()[3].strip() == 'Ports           '+ports[0]
+
+
 def device_selection():
     z = Spectrum()
     assert z.screen().count('Beeper / Tape Out') == 1
@@ -1016,8 +1052,10 @@ def ula():
             z.choose(Root.ULA)
             if bit == 8:
                 z.option()
+            assert 'Device          '+name in z.screen() and 'Ports           '+pin in z.screen()
             z.choose(0)
-            assert name in z.screen() and pin in z.screen()
+            assert name not in z.screen() and pin not in z.screen()
+            assert 'Frequency  Hz' in z.screen()
             z.out.clear()
             z.press('!')
             cadence(z.out)
@@ -1027,7 +1065,7 @@ def ula():
             for kind in (1,2):
                 z.out.clear()
                 z.choose(kind)
-                assert name in z.screen() and pin in z.screen()
+                assert name in z.screen() and pin not in z.screen()
                 assert {v for _,p,v in z.out if p & 255 == 254} == {border, border|bit}
                 if kind == 1:
                     assert finish(z,30) == 16
@@ -1128,7 +1166,7 @@ if __name__ == '__main__':
     for suite in (boot, navigation, registers, families, bus_phases, bus, manual,
                   saa_editor, dac_editor, ula_editor, listening, music, saa,
                   playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
-                  sweep_controls, response, rtttl_pitch, device_selection, ula,
+                  sweep_controls, response, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

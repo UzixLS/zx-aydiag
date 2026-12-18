@@ -14,11 +14,9 @@ options:
 devices: dw sam,tsfm
 sam: db "SAM #xxFF",0
 tsfm: db "TSFM Pro",0
-ports: dw sam_ports,tsfm_ports
+ports: dw sam_ports,psg_ports
 sam_ports: db "#01FF #00FF",0
-tsfm_ports: db "#FFFD #BFFD",0
 menu_ports:
-    call menu_ui.ports
     ld a,(device)
     ld de,ports
     jp ui.choice

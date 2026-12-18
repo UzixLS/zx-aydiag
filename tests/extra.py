@@ -10,14 +10,18 @@ def themes():
         z.out.clear()
         for device, count in enumerate([11, 4, 3, 4]):
             z.choose(device)
+            ports = z.screen().splitlines()[3]
+            assert 'Ports' in ports
             for test in range(count):
                 z.choose(test)
                 assert z.val('core.state') == 2 and z.val('theme.index') == night
+                assert 'Ports' not in z.screen()
                 assert z.mem[0x5800+32] == attr
                 assert max(z.mem[0x5800:0x5b00]) < 128
                 assert all(v & 7 == border for _,p,v in z.out[-1000:] if p & 255 == 254)
                 z.press(' ')
                 assert z.val('core.state') == 1
+                assert z.screen().splitlines()[3] == ports
             z.press(' ')
             assert z.val('core.selected') == device
 

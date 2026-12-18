@@ -36,9 +36,5 @@ paint:
     call editor.port
     call ui.literal
     db "Bit ",0
-    ld a,(ula.device)
-    ld c,a
-    ld a,4
-    sub c
-    jp ui.nibble
+    jp ula.pin
     endmodule

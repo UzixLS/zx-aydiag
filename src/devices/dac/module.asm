@@ -45,27 +45,23 @@ sides:
     ret
 
 menu_ports:
-    call menu_ui.ports
     push hl
     call selected_ports
     ex de,hl
     pop hl
     ld b,4
-.loop:
+    jr .port
+.next:
     ld a,(de)
     or a
-    jr z,.blank
+    ret z
+    ld a,' '
+    call ui.char
+.port:
+    ld a,(de)
     call ui.hex
-    jr .next
-.blank:
-    ld a,' '
-    call ui.char
-    ld a,' '
-    call ui.char
-.next:
-    inc l
     inc de
-    djnz .loop
+    djnz .next
     ret
 
 init:
