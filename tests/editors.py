@@ -82,7 +82,9 @@ def dac_editor():
         sides = {1:'Mono',2:'A left     B right',4:'A/B left   C/D right'}
         assert sides[len(ports)] in z.screen()
         neutral = [(0xff00+p,128) for p in ports]
-        assert trace(z) == neutral
+        enter = [(0xffbb,14)] if profile == 2 else []
+        leave = [(0xffbb,0)] if profile == 2 else []
+        assert trace(z) == enter + neutral
         for i,p in enumerate(ports):
             if i:
                 z.press('A')
@@ -90,13 +92,13 @@ def dac_editor():
             assert enter_byte(z,value) == [(0xff00+p,value)]
             row = z.screen().splitlines()[5+i]
             assert f'#{p:02X}   {value:02X}   {value:08b}  {chr(65+i)}' in row
-        assert len(z.out) == len(ports)*2
+        assert len(z.out) == len(enter) + len(ports)*2
         z.press('A')
         assert z.val('editor.index') == len(ports)
         z.press('P')
         assert trace(z,-1) == [(0xff00+ports[-1],(value+1)&255)]
         z.press(' ')
-        assert trace(z,-len(ports)) == neutral
+        assert trace(z,-len(ports)-len(leave)) == neutral + leave
         assert z.val('core.state') == 1 and z.val('outputs.profile') == profile
         z.press(' ')
 

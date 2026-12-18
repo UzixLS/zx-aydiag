@@ -79,6 +79,10 @@ init:
     call synth.tune_current
     jp waves.make
 
+open:
+    ld hl,(ports)
+    jp outputs.start
+
 ; Send midscale only to the selected hardware profile. Profiles may overlap.
 quiet:
     ld hl,(ports)
@@ -88,7 +92,7 @@ stop:
     or a
     ret z
     call synth.stop
-    jp quiet
+    jp outputs.close
 
 step:
     ld a,(synth.elapsed)
@@ -110,7 +114,7 @@ step:
     ld a,(synth.running)
     or a
     jp nz,stop
-    call quiet
+    call open
     xor a
     ld (current),a
     call route
@@ -232,7 +236,7 @@ draw_mask:
     ret
 ; The music test takes all ports. The mask and Scan belong to the generator.
 all_outputs:
-    call quiet
+    call open
     call synth.reset_slots
     ld a,(channel_field+field_t.max)
     inc a
@@ -242,7 +246,7 @@ sine_output:
     call all_outputs
     jr make_sine
 fixed_route:
-    call dac.quiet
+    call open
     ld a,(dac.scan)
     push af
     xor a

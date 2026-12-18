@@ -1,3 +1,4 @@
+    include "gs.asm"
     include "driver.asm"
     include "music.asm"
     module outputs
@@ -49,6 +50,13 @@ menu_ports:
     call selected_ports
     ex de,hl
     pop hl
+    ld a,(de)
+    cp gs.data
+    jr nz,.plain
+    call ui.literal
+    db "B3 (cmd BB)",0
+    ret
+.plain:
     ld b,4
     jr .port
 .next:
@@ -62,6 +70,22 @@ menu_ports:
     call ui.hex
     inc de
     djnz .next
+    ret
+
+; Report an unacknowledged GS command in any DAC test. A raw B3 DAC
+; can still play. Remove an earlier warning on successful retry.
+start:
+    ld a,(hl)
+    cp gs.data
+    jp nz,open
+    call open
+    ATXY 21,2
+    INK theme.current.text
+    ld de,fields.spaces
+    jp nc,ui.print
+    INK theme.current.warning
+    call ui.literal
+    db "GS no ACK",0
     ret
 
 init:

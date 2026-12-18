@@ -1,24 +1,20 @@
     module dac_edit
-layout: editor_t 1,0,heading,paint,write,neutral
-ports: dw 0
+layout: editor_t 1,0,heading,paint,write,outputs.close
 init:
     ld hl,layout
     call editor.init
     call outputs.selected_ports
-    ld (ports),hl
     call outputs.count_ports
     ld (layout+editor_t.count),a
-    ld hl,#8080
-    ld (editor.written),hl
-    ld (editor.written+2),hl
-neutral:
-    ld hl,(ports)
-    jp outputs.neutral
+    ld de,#8080
+    ld (editor.written),de
+    ld (editor.written+2),de
+    jp outputs.start
 
 write:
     ld (hl),a
     ld b,0 : ld c,d
-    ld hl,(ports)
+    ld hl,(outputs.active_ports)
     add hl,bc
     ld c,(hl)
     jp outputs.put
@@ -33,7 +29,7 @@ heading:
 
 paint:
     push hl
-    ld hl,(ports)
+    ld hl,(outputs.active_ports)
     add hl,bc
     ld a,(hl)
     pop hl

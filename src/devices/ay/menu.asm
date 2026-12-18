@@ -6,11 +6,11 @@ tests:
     test_t registers,check.init,check.step,report.draw,ay.silence
     test_t address,check.init,check.step,report.draw,ay.silence
     test_t ts,check.init,check.step,report.draw,ay.silence
-    test_t sound,listen.init,listen.step,listen.draw,listen.stop
+    test_t generator.sound,listen.init,listen.step,listen.draw,listen.stop
     test_t compare,listen.init,listen.step,listen.draw,listen.stop
-    test_t generator,tone.init,tone.step,tone.draw,ay.silence
+    test_t generator.name,tone.init,tone.step,tone.draw,ay.silence
     test_t editor.name,ay_edit.init,ay_edit.step,editor.draw,editor.stop
-    test_t song,music.init,music.step,music.draw,ay.silence
+    test_t generator.song,music.init,music.step,music.draw,ay.silence
     test_t bus.title,bus.init,bus.step,bus.draw,ay.silence
     dw 0
 options:
@@ -31,10 +31,7 @@ pair: db "TURBOSOUND",0
 layouts: dw abc,acb
 abc: db "ABC",0
 acb: db "ACB",0
-sound: db "Sound test",0
 compare: db "Channel comparison",0
-generator: db "Signal generator",0
-song: db "Music test",0
 menu_ports:
     ld de,psg_ports
     jp ui.print

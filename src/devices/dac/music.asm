@@ -91,16 +91,13 @@ init:
     ld (playlist.valid),a
     ld (kind),a
     push hl
-    call dac.quiet
+    call dac.open
     pop hl
     jp four.init
 stop:
     call synth.stop
     call playlist.home
-    ld a,(playlist.valid)
-    or a
-    ret z
-    jp dac.quiet
+    jp outputs.close
 step:
     ld a,(kind)
     cp 2

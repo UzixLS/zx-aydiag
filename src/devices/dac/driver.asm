@@ -2,7 +2,7 @@
 ports:
     db #fb,0,0,0
     db #dd,0,0,0
-    db #b3,0,0,0
+    db gs.data,0,0,0
     db #df,0,0,0
     db #0f,#4f,0,0
     db #fb,#4f,0,0
@@ -33,6 +33,36 @@ count_ports:
     sub b
     pop hl
     ret
+
+; A session starts only once the test is ready to produce samples.
+; Keep routing/scan changes and the timed loops free of GS commands.
+active_ports: dw 0
+open:
+    ld (active_ports),hl
+    ld a,(hl)
+    cp gs.data
+    jr nz,neutral
+    ld a,gs.covox
+    call gs.command
+    push af
+    call neutral
+    pop af
+    ret
+
+; A finished test can receive a second stop on return to its menu.
+close:
+    ld hl,(active_ports)
+    ld a,h
+    or l
+    ret z
+    ld de,0
+    ld (active_ports),de
+    ld a,(hl)
+    cp gs.data
+    jr nz,neutral
+    call neutral              ; centre the DAC before leaving Covox mode
+    ld a,gs.reset_flags
+    jp gs.command
 
 ; A = output code, C = low port byte. The sample loop has a separate
 ; fixed-time path. Editors and neutral output use this port convention.

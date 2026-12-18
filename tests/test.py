@@ -4,6 +4,7 @@ from machine import BUILD, Root, Spectrum, saa_writes
 from editors import saa_editor, dac_editor, ula_editor
 from dac_music import four_voices, multichannel_wav
 from extra import themes, timing, live_edit, contention
+from gs import gs_covox
 from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
 
@@ -978,7 +979,7 @@ def menu_ports():
     cases = [
         (Root.AY,  7, 'PSG',       ['#FFFD #BFFD']*3),
         (Root.ULA, 0, 'Frequency', ['#FE.4', '#FE.3']),
-        (Root.DAC, 0, 'Waveform',  ['FB','DD','B3','DF','0F 4F','FB 4F',
+        (Root.DAC, 0, 'Waveform',  ['FB','DD','B3 (cmd BB)','DF','0F 4F','FB 4F',
                                    '0F 1F 4F 5F','F1 F3 F9 FB']),
         (Root.SAA, 0, 'Channel',   ['#01FF #00FF','#FFFD #BFFD']),
     ]
@@ -1083,7 +1084,7 @@ def dac():
         z = Spectrum()
         z.out.clear()
         z.dac_menu(idx)
-        expected = ' '.join(f'{port:02X}' for port in ports)
+        expected = 'B3 (cmd BB)' if idx == 2 else ' '.join(f'{port:02X}' for port in ports)
         assert z.screen().splitlines()[3].strip() == 'Ports           '+expected
         assert z.mem[0x5800+3*32+18] == 0x39
         z.choose(0)
@@ -1093,13 +1094,20 @@ def dac():
             z.press('A')
         z.press('O')
         z.press('!')
-        assert {p for _,p,_ in z.out} == {0xff00+p for p in ports}
+        expected_ports = {0xff00+p for p in ports}
+        if idx == 2:
+            expected_ports.add(0xffbb)
+            assert z.out[0][1:] == (0xffbb,14)
+        assert {p for _,p,_ in z.out} == expected_ports
         traces = [[e for e in z.out if e[1] & 255 == p][1:] for p in ports]
         for tr in traces:
             cadence(tr)
             assert [v for _,_,v in tr] == [v for _,_,v in traces[0]]
         z.press(' ')
-        assert all(v == 128 for _,_,v in z.out[-len(ports):])
+        end = [(0xff00+p,128) for p in ports]
+        if idx == 2:
+            end.append((0xffbb,0))
+        assert [(p,v) for _,p,v in z.out[-len(end):]] == end
     z = Spectrum()
     z.choose(Root.THEME)
     z.dac_menu(7)
@@ -1167,6 +1175,6 @@ if __name__ == '__main__':
                   saa_editor, dac_editor, ula_editor, listening, music, saa,
                   playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
                   sweep_controls, response, rtttl_pitch, menu_ports, device_selection, ula,
-                  dac, themes, timing, live_edit, contention):
+                  dac, gs_covox, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

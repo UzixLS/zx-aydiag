@@ -80,7 +80,7 @@ init:
     ld de,mono
     jr .configure
 .multi:
-    call dac.quiet
+    call dac.open
     ld hl,(dac.ports)
     ld a,(header+22)
     cp 4
