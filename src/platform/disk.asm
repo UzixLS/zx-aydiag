@@ -98,6 +98,7 @@ read:
     im 1
     ld c,5
     ld iy,#5c3a
+    ld (iy),#ff
     ld a,#c9
     ld (#5cc2),a
     ld a,#83

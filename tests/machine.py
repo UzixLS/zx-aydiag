@@ -28,6 +28,7 @@ class Spectrum:
         self.psg = [bytearray(16), bytearray(16)]
         self.psg[0][7], self.psg[1][7] = 0x40, 0x80
         self.chip = self.reg = 0
+        self.yamaha = set()
         self.key = ''
         self.border = self.out7ffd = self.outfffd = self.outfe = 0
         self.out = []
@@ -85,7 +86,7 @@ class Spectrum:
             self.writes.append((self.chip, self.reg, value))
             if callable(self.fault):
                 value = self.fault('write', self.chip, self.reg, value)
-            self.psg[self.chip][self.reg] = value & MASKS[self.reg]
+            self.psg[self.chip][self.reg] = value & (255 if self.chip in self.yamaha else MASKS[self.reg])
 
     def until(self, label, limit=1200000):
         target = self.labels[label] if isinstance(label, str) else label

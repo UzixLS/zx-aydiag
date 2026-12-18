@@ -49,6 +49,7 @@ boot:
     im 1
     ld sp,ramtop
     ld a,#10
+    ld (#5b5c),a
     ld bc,#7ffd
     out (c),a
     ld hl,begin

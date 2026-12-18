@@ -1,4 +1,5 @@
     include "ay/driver.asm"
+    include "ay/model.asm"
     include "ay/checks.asm"
     include "ay/report.asm"
     include "ay/bus.asm"

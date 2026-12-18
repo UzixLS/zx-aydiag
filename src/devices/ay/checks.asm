@@ -15,6 +15,7 @@ mask: db 0
 init:
     call clear
     call ay.probe
+    call model.identify
     ld a,(core.kind)
     or a
     jr nz,.begin

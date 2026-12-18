@@ -48,10 +48,20 @@ draw:
     TEXT 4,2,"Detected"
     TEXT 5,2,"Stage"
     INK theme.current.title
-    TEXT 7,2,"Register   0123456789ABCD"
+    TEXT 7,2,"PSG  Family    0123456789ABCD"
     INK theme.current.text
-    TEXT 8,2,"PSG 1"
-    TEXT 9,2,"PSG 2"
+    TEXT 8,2,"PSG1"
+    TEXT 9,2,"PSG2"
+    INK theme.current.value
+    ATXY 8,7
+    ld a,(model.types)
+    ld de,families
+    call ui.choice
+    ATXY 9,7
+    ld a,(model.types+1)
+    ld de,families
+    call ui.choice
+    INK theme.current.text
     TEXT 11,2,"+ Pass   ! Fail   - Untested"
     call counters
 update:
@@ -84,9 +94,9 @@ update:
 .cells:
     ld ix,cells
     ld de,check.results
-    ATXY 8,13
+    ATXY 8,17
     call row
-    ATXY 9,13
+    ATXY 9,17
     call row
     ld hl,(check.passes)
     ld de,(last_passes)
@@ -214,6 +224,11 @@ row:
     inc ix
     djnz .loop
     ret
+families: dw absent,gi,ym,unknown
+absent: db "-",0
+gi: db "AY-3-891x",0
+ym: db "YM2149",0
+unknown: db "UNKNOWN",0
 hardware: dw none,first,second,both,single
 none: db "NO READBACK     ",0
 first: db "PSG 1 ONLY      ",0

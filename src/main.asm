@@ -42,6 +42,7 @@ main:
     di
     ld sp,stack_top
     ld a,#10
+    ld (#5b5c),a
     ld bc,#7ffd
     out (c),a
     ld a,high vectors

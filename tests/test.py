@@ -189,6 +189,29 @@ def registers():
     silent(z)
 
 
+def families():
+    for chips, ym, types in [(0,set(),[0,0]),(1,set(),[1,0]),(1,{0},[2,0]),
+                             (2,{0},[2,1]),(2,{1},[1,2]),(2,{0,1},[2,2])]:
+        z = Spectrum(chips)
+        z.yamaha = ym
+        for i in range(chips):
+            for r in (1,3,5):
+                z.psg[i][r] = r + (128 if i in ym else 0)
+        z.choose(0)
+        z.choose(1)
+        for i,t in enumerate(types):
+            assert z.mem[z.labels['model.types']+i] == t
+            assert ['-', 'AY-3-891x','YM2149'][t] in z.screen().splitlines()[8+i]
+            if t:
+                for r in (1,3,5):
+                    assert z.psg[i][r] == r + (128 if i in ym else 0)
+        assert not any(r>=14 for _,r,_ in z.writes)
+    z = Spectrum(1, lambda op,c,r,v:v|32 if r==3 and op=='read' else v)
+    z.choose(0)
+    z.choose(1)
+    assert 'UNKNOWN' in z.screen()
+
+
 def bus():
     for line in range(8):
         mask = 1 << line
@@ -689,6 +712,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,families,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,response,rtttl_pitch,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)
