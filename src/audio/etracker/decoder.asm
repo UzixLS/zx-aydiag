@@ -435,16 +435,17 @@ get_note:
 ;           1       5
 ;   ix = ptr_channel
 ;
-; BUG: envelope set in channel 3 sets incorrect envelope generator
+; The compiled ESI player used CP 3. DTA noted that channel D belongs
+; to the second group for both envelope and extended noise.
 ;----------------------------------------------
 
     dec (ix+ch_delay_next_note)
     ret p           ; ret when (ix+ch_delay_next_note) > 0
 
     ld a,b
-    cp 3            ; !!! bug - should be cp 4 according to DTA
+    cp 4
     ld hl,image + saa_register_envelope_generator_0
-    jr nc,$+3       ; b >= 3 (-> channel <= 3, should be <= 2)
+    jr nc,$+3       ; B = 6,5,4 for A-C and 3,2,1 for D-F
     inc hl          ; hl = envelope_generator_1
     ld (ptr_envelope_generator+1),hl
 
@@ -964,6 +965,9 @@ loop5:
     ld hl,ornament_none
     ld (ix+ch_ptr_ornament_start  ),l
     ld (ix+ch_ptr_ornament_start+1),h
+    ; A track can begin with a rest before any ornament is selected.
+    ld (ix+ch_ptr_ornament  ),l
+    ld (ix+ch_ptr_ornament+1),h
     add ix,de
     djnz loop5
 

@@ -637,6 +637,43 @@ def saa():
         assert z.writes and z.val('check.errors',2) == 0
 
 
+def etracker_groups():
+    # Again begins with rests. No initial pitch should depend on ROM #0000.
+    traces = []
+    for byte in (0x00, 0xf3):
+        z = Spectrum()
+        z.choose(Root.SAA)
+        z.mem.roms[1][0] = byte
+        z.out.clear()
+        z.choose(2)
+        z.press(' ')
+        traces.append(saa_writes(z, False))
+    assert traces[0] == traces[1]
+
+    for channel in range(6):
+        z = Spectrum(tsfm_pro=True)
+        z.choose(Root.SAA)
+        pro = bool(channel % 2)
+        if pro:
+            z.option()
+        for _ in range(2):
+            z.press('Q' if pro else 'A')
+        z.out.clear()
+        z.frame('!')
+        # Substitute one row after INIT. Only one track requests envelope
+        # and extended noise. All six pause before the first note.
+        for i in range(6):
+            address = 0xff60 + 4*i
+            track = z.labels[f'etracker.str_channel_{i}'] + z.labels['etracker.ch_ptr_track']
+            z.place(track, address.to_bytes(2, 'little'))
+            z.place(address, b'\x22\x10\xd9' if channel == i else b'\xd9')
+        z.frame()
+        z.press(' ')
+        writes = saa_writes(z, pro)
+        assert [(r,v) for r,v in writes if v and r in (0x18,0x19,0x16)] == [
+            (0x18 + channel//3, 0x96), (0x16, 3 << (4*(channel//3)))]
+
+
 def playlists():
     for device, test, prefix in [(Root.ULA,2,b'BP'),(Root.DAC,1,b'CV'),(Root.SAA,2,b'SA')]:
         z = Spectrum()
@@ -1227,7 +1264,7 @@ def dac():
 
 if __name__ == '__main__':
     for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
-                  saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa,
+                  saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, etracker_groups,
                   playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
                   sweep_controls, response, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):
