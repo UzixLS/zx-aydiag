@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.pt3 binary
+*.bin binary
+*.tap binary
+*.trd binary
+*.sna binary

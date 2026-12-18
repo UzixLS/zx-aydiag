@@ -1,0 +1,6 @@
+/build/
+/.deps/
+/.tmp/
+__pycache__/
+*.log
+Makefile.local
