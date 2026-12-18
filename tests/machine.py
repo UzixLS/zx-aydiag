@@ -53,6 +53,8 @@ class Spectrum:
             if self.fault == 'missing' and self.chip == 1:
                 return 255
             v = self.psg[self.chip][self.reg]
+            if callable(self.fault):
+                v = self.fault('read', self.chip, self.reg, v)
             if self.fault == 'stuck' and self.reg == 4:
                 v &= 0xfe
             return v
@@ -69,6 +71,8 @@ class Spectrum:
                 self.reg = 0 if self.fault == 'alias' and value == 2 else value
         elif port == 0xbffd and self.chips and self.reg < 16:
             self.writes.append((self.chip, self.reg, value))
+            if callable(self.fault):
+                value = self.fault('write', self.chip, self.reg, value)
             self.psg[self.chip][self.reg] = value & MASKS[self.reg]
 
     def until(self, label, limit=1200000):

@@ -1,6 +1,7 @@
     include "ay/driver.asm"
     include "ay/checks.asm"
     include "ay/report.asm"
+    include "ay/bus.asm"
     include "ay/sound.asm"
     include "ay/editor.asm"
     include "ay/music.asm"

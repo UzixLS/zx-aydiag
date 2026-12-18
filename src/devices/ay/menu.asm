@@ -11,6 +11,8 @@ tests:
     test_t generator,tone.init,tone.step,tone.draw,ay.silence
     test_t edit,editor.init,editor.step,editor.draw,editor.stop
     test_t song,music.init,music.step,music.draw,ay.silence
+    test_t bus.title,bus.init,bus.step,bus.draw,ay.silence
+    test_t bus.stress,bus.init,bus.step,bus.draw,ay.silence
     dw 0
 options:
     option_t device,ay.mode,3,modes

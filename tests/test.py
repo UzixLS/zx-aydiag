@@ -140,8 +140,8 @@ def registers():
     for n,fault in [(1,None),(2,'missing')]:
         z = Spectrum(n,fault)
         z.choose(0)
-        z.choose(10)
-        z.choose(10)
+        z.choose(12)
+        z.choose(12)
         z.choose(0)
         finish(z)
         assert z.val('check.errors',2) > 0
@@ -156,7 +156,7 @@ def registers():
         assert z.val('check.passes',2) == 1
     z = Spectrum(2,'stuck')
     z.choose(0)
-    z.choose(12)
+    z.choose(14)
     z.choose(2)
     finish(z)
     n = z.val('check.errors',2)
@@ -169,6 +169,51 @@ def registers():
     assert z.val('check.passes',2) == 0
     z.press(' ')
     silent(z)
+
+
+def bus():
+    for line in range(8):
+        mask = 1 << line
+        for high in (0,1):
+            def stuck(op, chip, reg, value):
+                return value | mask if high else value & ~mask
+            z = Spectrum(1, stuck)
+            z.choose(0)
+            z.choose(10)
+            finish(z)
+            assert z.val('ay.detected') == 0
+            assert z.val('bus.lines', 4) >> 16 == mask
+            assert z.screen().splitlines()[5][9+7-line] == str(high)
+            assert z.val('check.delta') == mask
+            assert not any(reg >= 14 for _, reg, _ in z.writes)
+    for op, errors, retry in [('read',1,32), ('write',2,0)]:
+        z = Spectrum()
+        z.choose(0)
+        z.choose(14)
+        z.choose(11)
+        count = 0
+
+        def transient(action, chip, reg, value):
+            nonlocal count
+            if action == op and chip == 1 and reg in (0, 2, 4, 11, 12):
+                count += 1
+                if count == 3043:
+                    return value ^ 32
+            return value
+        z.fault = transient
+        finish(z, 550)
+        assert z.val('check.errors', 2) == errors
+        assert z.val('check.badchip') == 2 and z.val('check.delta') == 32
+        assert z.mem[z.labels['bus.lines']+7] == retry
+        assert '++!+++++' in z.screen()
+        # A sentinel outside all changed fields detects full clears on repeat.
+        z.mem[0x4101] = 123
+        z.frame()
+        finish(z, 550)
+        assert z.val('check.errors', 2) == errors and z.val('check.passes', 2) == 2
+        assert z.mem[0x4101] == 123 and 'FIRST ERROR' in z.screen()
+        z.press(' ')
+        silent(z)
 
 
 def manual():
@@ -250,7 +295,7 @@ def listening():
             z = Spectrum()
             z.choose(0)
             if wiring:
-                z.choose(11)
+                z.choose(13)
             z.choose(kind)
             seen = []
             levels = set()
@@ -388,6 +433,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,manual,listening,music,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,bus,manual,listening,music,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)

@@ -8,7 +8,7 @@ def themes():
         if night:
             z.choose(5)
         z.out.clear()
-        for device, count in enumerate([10, 3, 3, 1, 1]):
+        for device, count in enumerate([12, 3, 3, 1, 1]):
             z.choose(device)
             for test in range(count):
                 z.choose(test)

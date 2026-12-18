@@ -12,16 +12,7 @@ phase: db 0                     ; 1 config / 2 bits / 3 addresses / 4 banks
 reg: db 0
 mask: db 0
 init:
-    ld a,(core.again)
-    or a
-    jr nz,.resume
-    xor a
-    ld hl,passes
-    ld de,passes+1
-    ld bc,phase-passes-1
-    ld (hl),a
-    ldir
-.resume:
+    call clear
     call ay.probe
     ld a,(core.kind)
     or a
@@ -33,6 +24,19 @@ init:
     jr nz,reset
     ld a,3
     ld (ay.active),a
+    jr reset
+clear:
+    ld a,(core.again)
+    or a
+    ret nz
+    xor a
+    ld hl,passes
+    ld de,passes+1
+    ld bc,phase-passes-1
+    ld (hl),a
+    ldir
+    ld (report.painted),a
+    ret
 reset:
     xor a
     ld (reg),a
@@ -245,8 +249,14 @@ banks:
 
 ; D = register, E = expected. Keep first mismatch and accumulate failures.
 compare:
+    call ay.get
+observe:
     push hl
     push bc
+    ld c,a
+    call ay.mask_for
+    and c
+    push af
     ld hl,results
     ld a,(ay.chip)
     or a
@@ -256,10 +266,7 @@ compare:
 .base:
     ld b,0 : ld c,d
     add hl,bc
-    call ay.mask_for
-    ld b,a
-    call ay.get
-    and b
+    pop af
     ld c,a
     xor e
     jr nz,.failed

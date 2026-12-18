@@ -1,7 +1,41 @@
     module report
+; Only changed counters, status cells and phase labels touch screen RAM.
+painted: db 0
+last_phase: db 0
+last_hardware: db 0
+last_errors: dw 0
+last_passes: dw 0
+cells: block 28,0
 draw:
+    ld a,(painted)
+    or a
+    jp nz,update
+    inc a
+    ld (painted),a
+    ld hl,cells
+    ld de,cells+1
+    ld (hl),#ff
+    ld bc,27
+    ldir
+    ld a,#ff
+    ld (last_hardware),a
+    xor a
+    ld (last_phase),a
+    ld (last_errors),a
+    ld (last_errors+1),a
+    ld (last_passes),a
+    ld (last_passes+1),a
     INK theme.current.text
     TEXT 4,2,"Detected"
+    TEXT 5,2,"Stage"
+    INK theme.current.title
+    TEXT 7,2,"Register   0123456789ABCD"
+    INK theme.current.text
+    TEXT 8,2,"PSG 1"
+    TEXT 9,2,"PSG 2"
+    TEXT 11,2,"+ Pass   ! Fail   - Untested"
+    call counters
+update:
     ld a,(ay.detected)
     ld b,a
     ld a,(ay.shared)
@@ -10,34 +44,78 @@ draw:
     jr z,.name
     ld a,4
 .name:
+    ld hl,last_hardware
+    cp (hl)
+    jr z,.phase
+    ld (hl),a
     ld de,hardware
     ATXY 4,13
     INK theme.current.value
     call ui.choice
-    INK theme.current.text
-    TEXT 5,2,"Stage"
+.phase:
     ld a,(check.phase)
+    ld hl,last_phase
+    cp (hl)
+    jr z,.cells
+    ld (hl),a
     ld de,stages
     ATXY 5,13
     INK theme.current.value
     call ui.choice
-    INK theme.current.title
-    TEXT 7,2,"Register   0123456789ABCD"
-    INK theme.current.text
-    TEXT 8,2,"PSG 1"
-    TEXT 9,2,"PSG 2"
+.cells:
+    ld ix,cells
     ld de,check.results
     ATXY 8,13
     call row
     ATXY 9,13
     call row
+    ld hl,(check.passes)
+    ld de,(last_passes)
+    or a
+    sbc hl,de
+    call nz,passes
+    ld hl,(check.errors)
+    ld de,(last_errors)
+    or a
+    sbc hl,de
+    jr z,.status
+    call errors
+    ld a,d
+    or e
+    ret nz
+    jp failure
+.status:
+    ld a,(check.badchip)
+    or a
+    ret nz
+    ld a,(core.finished)
+    or a
+    ret z
+    ld a,(core.repeat)
+    or a
+    ret nz
+    ld a,(ay.detected)
+    cp 3
+    jr z,passed
+    ld a,(ay.shared)
+    or a
+    jr nz,passed
+    INK theme.current.warning
+    TEXT 17,2,"Only one selector responds"
+passed:
+    INK theme.current.success
+    TEXT 15,2,"PASS"
+    ret
+counters:
     INK theme.current.text
-    TEXT 11,2,"+ Pass   ! Fail   - Untested"
     TEXT 13,2,"Passes         Errors"
-    ld de,(check.passes)
-    ATXY 13,9
-    call ui.decimal
+    call passes
+    ld de,0
+errors:
+    push de
+    INK theme.current.text
     ld de,(check.errors)
+    ld (last_errors),de
     ld a,d
     or e
     jr z,.good
@@ -45,9 +123,15 @@ draw:
 .good:
     ATXY 13,24
     call ui.decimal
-    ld a,(check.badchip)
-    or a
-    jp z,.status
+    pop de
+    ret
+passes:
+    INK theme.current.text
+    ld de,(check.passes)
+    ld (last_passes),de
+    ATXY 13,9
+    jp ui.decimal
+failure:
     INK theme.current.error
     TEXT 15,2,"FIRST ERROR"
     INK theme.current.text
@@ -68,28 +152,23 @@ draw:
     ATXY 19,17
     ld a,(check.delta)
     call ui.hex
-    ret
-.status:
-    ld a,(core.finished)
-    or a
-    ret z
+    ld a,(core.kind)
+    cp 10
+    ret nc
     ld a,(ay.detected)
-    cp 3
-    jr z,.pass
-    ld a,(ay.shared)
     or a
-    jr nz,.pass
+    ret nz
     INK theme.current.warning
-    TEXT 17,2,"Only one selector responds"
-.pass:
-    INK theme.current.success
-    TEXT 15,2,"PASS"
+    TEXT 20,2,"Try Data bus test"
     ret
 row:
     ld b,14
 .loop:
     ld a,(de)
     inc de
+    cp (ix)
+    jr z,.skip
+    ld (ix),a
     or a
     jr z,.blank
     dec a
@@ -106,6 +185,10 @@ row:
     ld a,'-'
 .print:
     call ui.char
+    dec l
+.skip:
+    inc l
+    inc ix
     djnz .loop
     ret
 hardware: dw none,first,second,both,single
