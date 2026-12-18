@@ -1,15 +1,16 @@
 disk_mode: db 0
     module playlist
 ; The catalog and the selected module share the same 16K page.
-; Keep a cursor per prefix. Count matching entries in directory order.
+; Keep a cursor per playlist. Count matching entries in directory order.
 positions: db 0,0
 count: db 0
 name: block 8,0
+extension: block 3,0
 size: dw 0
 second: dw 0
 valid: db 0
 index: dw 0
-prefix: dw 0
+requested: dw 0
 ; Return NZ only on a track switch.
 key:
     ld a,(disk_mode)
@@ -57,15 +58,12 @@ draw:
     ld a,(count)
     or a
     jr z,.empty
-    ld de,name
-    ATXY 3,2
-    ld b,8
-    call text
+    call show_name
     ld a,(valid)
     or a
     jr z,.bad
     INK theme.current.text
-    TEXT 3,13,"              "
+    TEXT 3,15,"              "
     ret
 .empty:
     INK theme.current.warning
@@ -73,7 +71,7 @@ draw:
     ret
 .bad:
     INK theme.current.error
-    TEXT 3,13,"Invalid file"
+    TEXT 3,15,"Invalid file"
     ret
 text:
     ld a,(de)
@@ -83,19 +81,22 @@ text:
     ret
 cursor:
     ld hl,positions
-    ld de,"AY"
+    ld de,pt3_ext
     ld a,(ay.active)
     cp 3
     ret nz
     inc hl
-    ld de,"TS"
+    ld de,ts_ext
     ret
-; DI, page 0 and BASIC 48 ROM required. Never read more than 64 sectors.
+; DI and BASIC 48 ROM required. Never read more than 64 sectors.
 read:
+    ld hl,#c000
+read_to:
     ; TR-DOS may enable interrupts between sectors. Its IM1 stub is
     ; inside the disk ROM. Fetching our IM2 handler would page it out.
     di
     im 1
+    ld (.buffer+1),hl
     ld c,5
     ld iy,#5c3a
     ld (iy),#ff
@@ -113,6 +114,7 @@ read:
     ld hl,.error
     push hl
     ld (#5c3d),sp
+.buffer:
     ld hl,#c000
     call #3d13
     di
@@ -133,28 +135,34 @@ read:
     ld i,a
     im 2
     ret
-; Filters receive IX = entry, A = nonzero sector count, DE = prefix.
+
+; Read the first sector for a filter without overwriting the directory
+; at #C000..#C7FF. TR-DOS may destroy both the cursor and the loop count.
+preview equ #c800
+peek:
+    push bc
+    push ix
+    ld d,(ix+15) : ld e,(ix+14)
+    ld b,1
+    ld hl,preview
+    call read_to
+    pop ix
+    pop bc
+    ret
+
+; Filters receive IX = entry, A = nonzero sector count, DE = extension.
 ; Preserve BC, DE, IX and return Z to include this file in the list.
 single_page:
     cp 65
-    jr c,matches
+    jp c,matches
     or a
-    ret
-matches:
-    ld a,(ix)
-    and #df
-    cp d
-    ret nz
-    ld a,(ix+1)
-    and #df
-    cp e
     ret
 load:
     ld bc,single_page
 filtered:
     ld (.filter+1),bc
     ld (index),hl
-    ld (prefix),de
+    ld (requested),de
     ld hl,key
     ld (core.on_done),hl
 .reload:
@@ -167,7 +175,7 @@ filtered:
     call read
     jp nz,exit_load
     ld hl,(index)
-    ld de,(prefix)
+    ld de,(requested)
     ld c,(hl)
     push hl
     ld ix,#c000
@@ -175,10 +183,9 @@ filtered:
     ld hl,0
     push hl
 .loop:
-    ld a,(ix+8)
-    and #df
-    cp 'C'
-    jr nz,.skip
+    ld a,(ix)
+    cp 2                       ; free and deleted entries
+    jr c,.skip
     ld a,(ix+13)
     or a
     jr z,.skip
@@ -213,7 +220,7 @@ filtered:
 .file:
     push ix : pop hl
     ld de,name
-    ld bc,8
+    ld bc,11
     ldir
     ld l,(ix+11)
     ld h,(ix+12)

@@ -17,14 +17,14 @@ PORTS = {
 
 
 def wav_disk():
-    """Test legacy AD4/WAV playlists without bundling PCM in the release."""
+    """Test AD4/WAV playlists without bundling PCM in the release."""
     path = BUILD/'mono.wav'
     with wave.open(str(path), 'wb') as out:
         out.setparams((1,1,8000,0,'NONE',''))
         out.writeframes(bytes((i*71) & 255 for i in range(32724)))
     disk, names = add_tracks((BUILD/'main.trd').read_bytes(), [path])
-    assert names == ['CV1.C']
-    for name in (b'MD1     C', b'MD2     C'):
+    assert names == ['MONO.WAV']
+    for name in (b'PASO    MOD', b'TOXIC   MOD'):
         disk[disk.index(name,0,2048)] = 1
     return disk
 
@@ -107,16 +107,16 @@ def four_voices():
     # A renamed, lower-case track is discoverable, and a damaged first
     # score must never start the sample pump or leak old output names.
     disk, names = add_tracks(image, [Path('res/music/sidewalk.ad4')])
-    assert names == ['MX2.C']
-    second = disk.index(b'MX2     C',0,2048)
-    disk[second:second+9] = b'mxother c'
-    first = disk.index(b'MX1     C',0,2048)
+    assert names == ['SIDEWA-2.AD4']
+    second = disk.index(b'SIDEWA-2AD4',0,2048)
+    disk[second:second+11] = b'other   ad4'
+    first = disk.index(b'SIDEWALKAD4',0,2048)
     disk[256*(16*disk[first+15]+disk[first+14])+192] = 0
     z = start(6, disk)
     assert 'Invalid file' in z.screen() and not z.val('playlist.valid')
     assert z.val('core.pump',2) == z.labels['core.wait_frame']
     z.press('O')
-    assert 'mxother' in z.screen() and 'Sidewalk' in z.screen()
+    assert 'other.ad4' in z.screen() and 'Sidewalk' in z.screen()
     z.press('P')
     assert 'Invalid file' in z.screen() and 'Drums' not in z.screen()
     z.press(' ')
@@ -142,7 +142,7 @@ def four_voices():
     # Switching profiles in one run must repatch both outputs of each pair.
     z = start(4, image)
     z.press('P')
-    assert 'CV1' in z.screen() and 'Lead' not in z.screen()
+    assert 'MONO.WAV' in z.screen() and 'Lead' not in z.screen()
     z.out.clear()
     z.frame('K')
     assert [p for _,p,_ in z.out] == list(PORTS[4])
@@ -151,7 +151,7 @@ def four_voices():
     for _ in range(2):
         z.option()
     z.choose(1)
-    assert 'MX1' in z.screen()
+    assert 'SIDEWALK.AD4' in z.screen()
     z.out.clear()
     z.frame()
     assert {p for _,p,_ in z.out} == set(PORTS[6])
@@ -181,11 +181,11 @@ def multichannel_wav():
                 out.writeframes(data)
             tracks.append(path)
         disk, names = add_tracks(image, tracks)
-        assert names == ['ST1.C','SD1.C']
+        assert names == ['2CH.WAV','4CH.WAV']
         for profile,ports in PORTS.items():
             n = len(ports)
             z = start(profile, disk)
-            assert z.val('playlist.count') == 3  # MX, CV and correct WAV layout
+            assert z.val('playlist.count') == 3  # AD4, mono WAV and correct WAV layout
             z.press('O')
             assert f'PCM {n}ch' in z.screen() and str(hz) in z.screen()
             assert z.val('pcm.remain',2) == len(data)//n
@@ -205,7 +205,7 @@ def multichannel_wav():
 
     # An existing mono-only disk must still drive the whole profile.
     legacy = bytearray(image)
-    legacy[legacy.index(b'MX1     C',0,2048)] = 1
+    legacy[legacy.index(b'SIDEWALKAD4',0,2048)] = 1
     z = start(7, legacy)
     assert 'PCM 1ch' in z.screen()
     z.out.clear()
@@ -217,7 +217,7 @@ def multichannel_wav():
     # half a frame even when the file has been copied by a third-party tool.
     for offset in (32,28,22,40):
         damaged = bytearray(disk)
-        pos = damaged.index(b'SD1     C',0,2048)
+        pos = damaged.index(b'4CH     WAV',0,2048)
         start_byte = (damaged[pos+15]*16+damaged[pos+14])*256
         damaged[start_byte+offset] ^= 1
         if offset == 40:

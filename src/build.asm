@@ -71,19 +71,19 @@ boot:
     savetrd "main.trd","boot.B",boot,boot.end-boot,10
     savetrd "main.trd",&"boot.B",begin,disk_end-begin
     page 0
-    savetrd "main.trd","AY1.C",#c000,dual_song-#c000
-    savetrd "main.trd","TS1.C",dual_song,saa_song-dual_song
-    savetrd "main.trd","SA1.C",saa_song,bp_song-saa_song
-    savetrd "main.trd","BP1.C",bp_song,bp_end-bp_song-1
+    savetrd "main.trd","LYRAII8.PT3",#c000,dual_song-#c000  ; trdext3-ok
+    savetrd "main.trd","LYRA8MIX.TS",dual_song,saa_song-dual_song  ; trdext3-ok
+    savetrd "main.trd","AGAIN.ETC",saa_song,bp_song-saa_song  ; trdext3-ok
+    savetrd "main.trd","ENTERTNR.RTT",bp_song,bp_end-bp_song-1  ; trdext3-ok
     org 0
     incbin "res/music/paso.mod"
     assert $ <= 32768
-    savetrd "main.trd","MD1.C",0,$
+    savetrd "main.trd","PASO.MOD",0,$  ; trdext3-ok
     org 0
     incbin "res/music/toxic.mod"
     assert $ <= 32768
-    savetrd "main.trd","MD2.C",0,$
-    savetrd "main.trd","MX1.C",dac_song,payload_end-dac_song
+    savetrd "main.trd","TOXIC.MOD",0,$  ; trdext3-ok
+    savetrd "main.trd","SIDEWALK.AD4",dac_song,payload_end-dac_song  ; trdext3-ok
 
     ; Text viewers use the three-letter extension, TR-DOS CAT shows .T.
     org 0

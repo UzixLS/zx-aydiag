@@ -65,6 +65,7 @@ main:
     include "ui/art.asm"
     include "core/app.asm"
     include "core/math.asm"
+    include "platform/filenames.asm"
     include "ui/register_view.asm"
     include "audio/generator/engine.asm"
     include "audio/generator/dac.asm"

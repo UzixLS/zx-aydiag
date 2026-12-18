@@ -4,45 +4,56 @@
 track: db 0,0,0             ; One position per output layout
 outputs_count: db 0
 kind: db 0                   ; WAV, AD4, RTTTL, MOD
-; Match the chosen WAV layout plus shared music and legacy mono tracks.
+mod_ext: db "mod"
+ad4_ext: db "ad4"
+wav_ext: db "wav"
+; Every output supports MOD. AD4 requires at least two channels.
 filter:
     call playlist.matches
     ret z
     push de
-    ld de,"MD"
+    ld de,wav_ext
     call playlist.matches
-    pop de
-    ret z
-    ld a,d
-    cp 'S'
-    ret nz
-    push de
-    ld de,"CV"
+    jr z,.wav
+    ld a,(outputs_count)
+    cp 2
+    jr c,.done
+    ld de,ad4_ext
     call playlist.matches
-    jr z,.found
-    ld de,"MX"
-    call playlist.matches
-.found:
+.done:
     pop de
     ret
+.wav:
+    ; Leave damaged files visible for pcm.init to report as Invalid file.
+    call playlist.peek
+    jr nz,.include
+    ld a,(playlist.preview+22)
+    cp 2
+    jr z,.layout
+    cp 4
+    jr nz,.include
+.layout:
+    ld hl,outputs_count
+    cp (hl)
+    jr .done
+.include:
+    xor a
+    jr .done
 init:
     call outputs.init
     xor a
     ld (kind),a
     ld hl,track
-    ld de,"CV"
     ld a,(dac.channel_field+field_t.max)
     inc a
     ld (dac.current),a
     cp 1
     jr z,.layout
     inc hl
-    ld de,"ST"
     cp 3
     ld a,2
     jr z,.layout
     inc hl
-    ld de,"SD"
     ld a,4
 .layout:
     ld (outputs_count),a
@@ -61,6 +72,7 @@ init:
     ld hl,bp_song
     jp rtttl.init.start
 .disk:
+    ld de,mod_ext
     ld bc,filter
     call playlist.filtered
     ld a,(playlist.valid)
@@ -68,13 +80,11 @@ init:
     ret z
     xor a
     ld (playlist.valid),a
-    ld a,(playlist.name)
+    ld a,(playlist.extension)
     and #df
+    cp 'W'
+    jp z,pcm.init
     cp 'M'
-    jp nz,pcm.init
-    ld a,(playlist.name+1)
-    and #df
-    cp 'D'
     jp z,mod_test.init
     ld hl,(playlist.size)
     ld de,#c00

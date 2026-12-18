@@ -197,7 +197,7 @@ song:
     or a
     jr z,.load
     ld hl,track
-    ld de,"SA"
+    ld de,playlist.etc_ext
     call playlist.load
     ld a,(playlist.valid)
     or a

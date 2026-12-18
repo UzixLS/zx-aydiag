@@ -81,8 +81,8 @@ def boot():
     z.place(0x5cf4, [sector%16,sector//16])
     z.r[24] = int.from_bytes(basic[19:21], 'little')
     assert z.r[24] == 0x5d3b+basic.index(0xf3)
-    for i, name, file in [(16, b'AY1     C', 'lyraii8'), (32, b'TS1     C', 'lyra8mix')]:
-        assert disk[i:i+9] == name
+    for i, name, file in [(16, b'LYRAII8 PT3', 'lyraii8'), (32, b'LYRA8MIXTS ', 'lyra8mix')]:
+        assert disk[i:i+11] == name
         pos = (disk[i+15]*16+disk[i+14])*256
         length = int.from_bytes(disk[i+11:i+13], 'little')
         assert disk[pos:pos+length] == (BUILD.parent/'res'/'music'/(file+'.pt3')).read_bytes()
@@ -99,23 +99,24 @@ def boot():
     z.dac_menu(0)
     z.choose(1)
     z.frame()
-    assert 'pleasure_to_paso' in z.screen() and z.val('mod_player.row') == 1
+    assert 'PASO.MOD' in z.screen() and z.val('mod_player.row') == 1
     z.press(' ')
     z.press(' ')
     slot = disk[0x8e4]*16
-    for i, chips, tag, title in [(1024, 1, b'AY', 'LyraII8 (1991)'), (1040, 2, b'TS', 'LYRA II part 8')]:
+    for i, chips, name, title in [(1024, 1, 'LYRAII8.PT3', 'LyraII8 (1991)'), (1040, 2, 'LYRA8MIX.TS', 'LYRA II part 8')]:
         z.chips = chips
         z.disk[slot:slot+16] = z.disk[i:i+16]
-        z.disk[slot:slot+8] = tag + b'LIVE  '
+        z.disk[slot:slot+8] = b'Live Set'
+        z.disk[slot+8:slot+11] = z.disk[i+8:i+11].lower()
         z.choose(0)
         z.choose(9)
         assert title in z.screen() and 'Ziutek' in z.screen(), z.screen()
         assert z.val('playlist.count') == 2
         assert z.val('playlist.valid')
         z.press('P')
-        assert (tag+b'1').decode() in z.screen()
+        assert name in z.screen()
         z.press('O')
-        assert (tag+b'LIVE').decode() in z.screen()
+        assert 'Live Set.' + name.split('.')[1].lower() in z.screen()
         for _ in range(100):
             z.frame()
         z.press(' ')
@@ -685,15 +686,15 @@ def etracker_groups():
 
 
 def playlists():
-    for device, test, prefix in [(Root.ULA,2,b'BP'),(Root.DAC,1,b'CV'),(Root.SAA,2,b'SA')]:
+    for device, test, entry in [(Root.ULA,2,b'ENTERTNRRTT'),(Root.DAC,1,b'MONO    WAV'),(Root.SAA,2,b'AGAIN   ETC')]:
         z = Spectrum()
         z.mount(wav_disk())
         z.mem[z.labels['disk_mode']] = 1
         z.choose(device)
-        first = z.disk.index(prefix+b'1     C',0,2048)
+        first = z.disk.index(entry,0,2048)
         slot = z.disk[0x8e4]*16
         z.disk[slot:slot+16] = z.disk[first:first+16]
-        z.disk[slot:slot+8] = prefix+b'TEST  '
+        z.disk[slot:slot+8] = b'New song'
         z.out.clear()
         z.choose(test)
         assert z.val('playlist.valid') and z.val('playlist.count') == 2
@@ -707,14 +708,14 @@ def playlists():
             assert [v for _,p,v in z.out if p==0x7ffd] == [20,16]*2
             assert z.val('core.finished')
         z.press('P')
-        assert prefix.decode()+'TEST' in z.screen()
+        assert 'New song.'+entry[8:].decode() in z.screen()
         assert z.val('playlist.valid')
         z.press(' ')
         assert not z.val('synth.running')
     z = Spectrum()
     z.mount((BUILD/'main.trd').read_bytes())
     z.mem[z.labels['disk_mode']] = 1
-    i = z.disk.index(b'BP1     C',0,2048)
+    i = z.disk.index(b'ENTERTNRRTT',0,2048)
     start = (z.disk[i+15]*16+z.disk[i+14])*256
     tune = b'test:d=4,o=5,b=120:a4,8p,8c#6.,16d.6'
     z.disk[start:start+len(tune)+1] = tune + bytes([0])
@@ -742,24 +743,63 @@ def disk_tracks():
     files = [music/f for f in ('lyraii8.pt3','lyra8mix.pt3','again.etc','mountain.rtttl')]
     files.append(BUILD/'mono.wav')
     disk, names = add_tracks(wav_disk(), files)
-    assert names == ['AY2.C','TS2.C','SA2.C','BP2.C','CV2.C']
+    assert names == ['LYRAII-2.PT3','LYRA8M-2.TS','AGAIN-2.ETC','MOUNTAIN.RTT','MONO-2.WAV']
+    original = [b'LYRAII8 PT3',b'LYRA8MIXTS ',b'AGAIN   ETC',b'ENTERTNRRTT',b'MONO    WAV']
     for i, (device, kind) in enumerate([(Root.AY,9),(Root.AY,9),(Root.SAA,2),(Root.ULA,2),(Root.DAC,1)]):
         z = Spectrum(1 if i==0 else 2)
         z.mount(disk)
         z.mem[z.labels['disk_mode']] = 1
         # Damage the first track in isolation. Bad input must not reach playback.
-        p = disk.index(names[i][:2].encode()+b'1     C',0,2048)
+        p = disk.index(original[i],0,2048)
         start = (disk[p+15]*16+disk[p+14])*256
         z.disk[start:start+220] = bytes(220)
         z.choose(device)
         z.choose(kind)
         assert not z.val('playlist.valid') and 'Invalid file' in z.screen()
         z.press('P')
-        assert z.val('playlist.valid') and names[i][:3] in z.screen()
+        assert z.val('playlist.valid') and names[i] in z.screen()
         part = files[i].read_bytes()[:16384]
         assert bytes(z.mem[0xc000:0xc000+len(part)]) == part
         z.press(' ')
         assert z.val('core.state') == 1
+
+
+def track_names():
+    from add_music import add_tracks
+    music = BUILD.parent/'res'/'music'
+    # Long names, spaces, repeated imports and collisions with READMEEN.TXT
+    # as seen by TR-DOS CAT (eight characters plus one type byte).
+    tracks = []
+    for name,source in [('My tune.RTT','mountain.rtttl'),('ReadMeEN.pt3','lyra8mix.pt3'),
+                        ('Test.mix.saa','again.etc'),('Pleasure_to_paso.mod','paso.mod')]:
+        path = BUILD/name
+        path.write_bytes((music/source).read_bytes())
+        tracks.append(path)
+    disk, names = add_tracks((BUILD/'main.trd').read_bytes(), tracks+tracks[-1:]*2)
+    assert names == ['MY TUNE.RTT','README-2.TS','TEST_MIX.ETC','PLEASURE.MOD',
+                     'PLEASU-2.MOD','PLEASU-3.MOD']
+    for entry in (b'MY TUNE RTT',b'README-2TS ',b'TEST_MIXETC',b'PLEASUREMOD',
+                  b'PLEASU-2MOD',b'PLEASU-3MOD'):
+        assert entry in disk[:2048]
+
+    # A WAV probe must leave the entire catalog in place. Old prefixes
+    # and near-miss extensions must not select a decoder.
+    disk = wav_disk()
+    mono = disk.index(b'MONO    WAV',0,2048)
+    disk[mono:mono+11] = b'MD1     wAv'
+    for i,entry in enumerate((b'MD1     C  ',b'MORE    MOX',b'CLIP    WA2',b'NEXT    WAV')):
+        slot = 2048-16*(4-i)
+        disk[slot:slot+16] = disk[mono:mono+16]
+        disk[slot:slot+11] = entry
+    z = Spectrum()
+    z.mount(disk)
+    z.mem[z.labels['disk_mode']] = 1
+    z.dac_menu(0)
+    z.choose(1)
+    assert z.val('playlist.count') == 2 and 'MD1.wAv' in z.screen()
+    z.press('P')
+    assert 'NEXT.WAV' in z.screen() and z.val('playlist.valid')
+    z.press(' ')
 
 
 def pcm_banks():
@@ -802,8 +842,8 @@ def pcm_banks():
     z.frame('KM')  # Both keys share a column. The full matrix sees M.
     assert z.val('core.state') == 1 and z.val('playlist.bank') == 0
     z.frame()
-    z.disk[z.disk.index(b'CV1     C',0,2048)] = 1
-    z.disk[z.disk.index(b'MX1     C',0,2048)] = 1
+    z.disk[z.disk.index(b'MONO    WAV',0,2048)] = 1
+    z.disk[z.disk.index(b'SIDEWALKAD4',0,2048)] = 1
     z.choose(1)
     assert 'No matching files' in z.screen() and ' Hz' not in z.screen()
 
@@ -812,7 +852,7 @@ def pcm_banks():
         z = Spectrum()
         z.mount(wav_disk())
         z.mem[z.labels['disk_mode']] = 1
-        i = z.disk.index(b'CV1     C',0,2048)
+        i = z.disk.index(b'MONO    WAV',0,2048)
         start = (z.disk[i+15]*16+z.disk[i+14])*256
         z.disk[start+24:start+32] = hz.to_bytes(4, 'little')*2
         z.choose(Root.DAC)
@@ -1329,7 +1369,7 @@ if __name__ == '__main__':
     for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
                   probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe,
                   saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, etracker_groups,
-                  playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav, mod_music, mod_files,
+                  playlists, disk_tracks, track_names, pcm_banks, four_voices, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):
         suite()

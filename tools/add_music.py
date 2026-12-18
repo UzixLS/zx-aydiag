@@ -48,27 +48,41 @@ def classify(path, data):
                 raise ValueError(f'{path} has an invalid 02TS footer')
             return 'TS'
         if extension == '.pt3' and data[100] and data[101] > data[102]:
-            return 'AY'
+            return 'PT3'
     elif extension in ('.saa', '.etc') and data[10:18] == b'ETracker':
-        return 'SA'
-    elif extension in ('.rtttl', '.rttl', '.txt') and len(data) < 16384:
+        return 'ETC'
+    elif extension in ('.rtttl', '.rttl', '.rtt', '.txt') and len(data) < 16384:
         if data.isascii() and data.count(b':') == 2:
-            return 'BP'
+            return 'RTT'
     elif extension == '.mod':
         check_mod(data)
-        return 'MD'
+        return 'MOD'
     elif extension == '.ad4' and len(data) == 3072 and data[192:196] == b'AD4\x01':
-        return 'MX'
+        return 'AD4'
     elif extension == '.wav':
         if (len(data)>44 and data[:4] == b'RIFF'
                 and struct.unpack_from('<I',data,40)[0] == len(data)-44):
-            for ch, prefix in ((1,'CV'), (2,'ST'), (4,'SD')):
+            for ch in (1,2,4):
                 for hz in (4000,8000):
                     fmt = struct.pack('<IHHIIHH',16,1,ch,hz,hz*ch,ch,8)
                     if data[8:40] == b'WAVEfmt '+fmt+b'data' and len(data)%ch == 0:
-                        return prefix
+                        return 'WAV'
         raise ValueError(f'{path} needs a 44-byte WAV header and 8-bit PCM, 1/2/4 channels at 4000 or 8000 Hz')
     raise ValueError(f'Unsupported track or invalid header in {path}')
+
+
+def track_name(stem, extension, names):
+    """Reserve a unique 8+1 CAT name while writing a full 8+3 entry."""
+    stem = ''.join(c if ' ' <= c <= '~' and c != '.' else '_'
+                   for c in stem.strip()).upper() or 'TRACK'
+    for number in range(1,129):
+        suffix = '' if number == 1 else f'-{number}'
+        base = stem[:8-len(suffix)].rstrip() + suffix
+        entry = f'{base:<8}{extension:<3}'.encode('ascii')
+        if entry[:9] not in names:
+            names.add(entry[:9])
+            return entry, f'{base}.{extension}'
+    raise ValueError('No free track name')
 
 
 def add_tracks(image, tracks):
@@ -83,20 +97,18 @@ def add_tracks(image, tracks):
     added = []
     for path in tracks:
         data = path.read_bytes()
-        prefix = classify(path, data)
+        extension = classify(path, data)
         sectors = (len(data)+255)//256
         if sectors > free or count >= 128 or disk[count*16]:
             raise ValueError('Not enough free space or no free directory entry')
-        name = next(f'{prefix}{i:<6}C'.encode() for i in range(1,130)
-                    if f'{prefix}{i:<6}C'.encode() not in names)
-        names.add(name)
-        struct.pack_into('<9sHHBBB', disk, count*16, name, 0xc000, len(data),
+        entry, name = track_name(path.stem, extension, names)
+        struct.pack_into('<11sHBBB', disk, count*16, entry, len(data),
                          sectors, first%16, first//16)
         disk[first*256:(first+sectors)*256] = data.ljust(sectors*256, bytes(1))
         first += sectors
         free -= sectors
         count += 1
-        added.append(name[:8].decode().rstrip()+'.C')
+        added.append(name)
     struct.pack_into('<BBBBH', disk, 0x8e1, first%16, first//16, geometry, count, free)
     return disk, added
 

@@ -16,7 +16,7 @@ init:
     or a
     jr z,.start
     ld hl,track
-    ld de,"BP"
+    ld de,playlist.rtt_ext
     call playlist.load
     ld a,(playlist.valid)
     or a

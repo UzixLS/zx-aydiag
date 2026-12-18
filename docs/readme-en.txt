@@ -21,6 +21,10 @@ Register editor
 Music test
   Listen for missing or swapped parts.
   O/P selects another track on disk.
+  Use any name up to 8 characters.
+  AY .PT3   TurboSound .TS   SAA .ETC
+  Beeper and Tape Out .RTT
+  DAC .MOD .AD4 .WAV (1/2/4 channels)
 Repeat ON loops tests until SPACE.
 
 AY / YM / TurboSound

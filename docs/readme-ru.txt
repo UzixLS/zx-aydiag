@@ -21,6 +21,10 @@ Register editor
 Music test
   Проверьте, все ли партии звучат
   на своих каналах. O/P меняют трек.
+  Любое имя до 8 символов.
+  AY .PT3   TurboSound .TS   SAA .ETC
+  Beeper и Tape Out .RTT
+  ЦАП .MOD .AD4 .WAV (1/2/4 канала)
 Repeat ON повторяет тест до SPACE.
 
 AY / YM / TurboSound

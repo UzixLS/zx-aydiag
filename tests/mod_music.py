@@ -59,18 +59,18 @@ def reference(data):
 
 def mod_music():
     disk = (BUILD/'main.trd').read_bytes()
-    assert b'CV1     C' not in disk[:2048]
+    assert b'WAV' not in disk[:2048]
     z = start(6, disk)
     assert z.val('playlist.count') == 3
     for name, title, rows in [('paso', 'pleasure_to_paso', 384), ('toxic', 'criminal', 640)]:
         path = Path('res/music')/(name+'.mod')
         data = path.read_bytes()
-        assert classify(path, data) == 'MD'
+        assert classify(path, data) == 'MOD'
         assert data not in (BUILD/'main.bin').read_bytes()
         assert data not in (BUILD/'mod.bin').read_bytes()
         # Toxic crosses the 16K file bank boundary.
         assert bytes(z.mem.banks[0] + z.mem.banks[4])[:len(data)] == data
-        assert title in z.screen() and ('MD1' if name == 'paso' else 'MD2') in z.screen()
+        assert title in z.screen() and name.upper()+'.MOD' in z.screen()
         assert 'Ch 1   Ch 4   Ch 2   Ch 3' in z.screen()
         assert z.val('playlist.valid') and z.mem[0x5b5c] == 0x16
         rendered = []
@@ -150,14 +150,14 @@ def mod_files():
     path = BUILD/'test.mod'
     path.write_bytes(large)
     image, names = add_tracks(disk,[path])
-    assert names == ['MD3.C']
-    slot = image.index(b'MD3     C',0,2048)
-    image[slot:slot+9] = b'mdalt   c'
+    assert names == ['TEST.MOD']
+    slot = image.index(b'TEST    MOD',0,2048)
+    image[slot:slot+11] = b'X       mOd'
     start_byte = (image[slot+15]*16+image[slot+14])*256
     assert image[start_byte:start_byte+len(large)] == large
     z = start(0,image)
     z.press('O')
-    assert 'mdalt' in z.screen() and z.val('playlist.valid')
+    assert 'X.mOd' in z.screen() and z.val('playlist.valid')
     assert z.val('mod_player.speed') == 7
     assert bytes(z.mem.banks[6][4096:4096+112]) == pcm[:112]
     z.mem[z.labels['core.repeat']] = 1
@@ -220,14 +220,14 @@ def mod_files():
         assert 'pleasure_to_paso' in z.screen() and z.val('playlist.valid')
         z.press(' ')
 
-    for extension,prefix in [('wav',b'CV'),('mod',b'MD')]:
+    for extension in ('wav','mod'):
         try:
             classify(BUILD/('too-big.'+extension),bytes(32769))
             raise AssertionError(extension)
         except ValueError as exc:
             assert '32768' in str(exc)
         bad = image.copy()
-        bad[slot:slot+2] = prefix
+        bad[slot+8:slot+11] = extension.encode()
         struct.pack_into('<HB',bad,slot+11,32769,129)
         z = start(0,bad)
         z.press('O')
