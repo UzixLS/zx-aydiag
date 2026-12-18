@@ -82,6 +82,7 @@ footer equ music_end-16
     export main
     export stack_top
     export begin
+    export dual_song
     savebin "main.bin",begin,end_code-begin
     savebin "music.bin",single_song,music_end-single_song
     ENDIF

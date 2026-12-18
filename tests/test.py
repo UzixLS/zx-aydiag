@@ -49,12 +49,24 @@ def boot():
     z.place(0x5cf4, [sector%16,sector//16])
     z.r[24] = int.from_bytes(basic[19:21], 'little')
     assert z.r[24] == 0x5d3b+basic.index(0xf3)
-    z.until(0x3d13)
-    assert z.r[3] == 5
-    start = z.r[6]*256+z.r[7]
-    pos = (z.r[4]*16+z.r[5])*256
-    z.place(start, disk[pos:pos+z.r[2]*256])
+    for i, name, file in [(16, b'LYRAII8 C', 'lyraii8'), (32, b'LYRA8MIXC', 'lyra8mix')]:
+        assert disk[i:i+9] == name
+        pos = (disk[i+15]*16+disk[i+14])*256
+        length = int.from_bytes(disk[i+11:i+13], 'little')
+        assert disk[pos:pos+length] == (BUILD.parent/'res'/'music'/(file+'.pt3')).read_bytes()
+    # Move one directory entry so loading by sector adjacency cannot pass.
+    disk = bytearray(disk)
+    disk[1024:1040], disk[16:32] = disk[16:32], bytes([1])*16
+    disk[1040:1056] = disk[32:48]
+    disk[32:48] = bytes([1])*16
     z.mem.roms[1][0x3d13] = 0xc9
+    for target in (0x6000, 0x4000, 0xc000, z.labels['dual_song']):
+        z.until(0x3d13)
+        assert z.r[3] == 5
+        start = z.r[6]*256+z.r[7]
+        assert start == target
+        pos = (z.r[4]*16+z.r[5])*256
+        z.place(start, disk[pos:pos+z.r[2]*256])
     z.until('core.loop')
     assert z.screen() == ref.screen() and z.mem[0xc000:end] == ref.mem[0xc000:end]
 
