@@ -3,8 +3,8 @@
 ; unstable transaction, not proof of which end of the bus is at fault.
     module bus
 title: db "Data bus test",0
-stress: db "I/O stress test",0
 regs: db 0,2,4,11,12
+reg_count equ $-regs
 burst: db 0
 seed: dw 1
 ; Per selector: observed highs, observed lows, mismatches, unequal pairs.
@@ -30,10 +30,11 @@ init:
     ld a,3
     ld (ay.active),a
 .start:
-    call ay.first
     xor a
     ld (burst),a
-    ret
+    ld a,check.bus_fixed
+    ld (check.phase),a
+    jp ay.first
 step:
     ld ix,lines
     ld a,(ay.chip)
@@ -41,9 +42,9 @@ step:
     jr z,.first
     ld ix,lines+4
 .first:
-    ld a,(core.kind)
-    cp 10
-    jr nz,.random
+    ld a,(check.phase)
+    cp check.bus_random
+    jr z,.random
     ld a,(burst)
     ld hl,regs
     ld e,a : ld d,0
@@ -56,7 +57,7 @@ step:
     call transaction
     inc hl
     djnz .fixed
-    ld a,5
+    ld a,reg_count
     jr .advance
 .random:
     ; 256 bursts of 16 randomized writes per PSG. A 16-bit Galois LFSR
@@ -90,6 +91,9 @@ step:
     inc (hl)
     cp (hl)
     jr z,.next
+    ; Five short fixed batches, then update the longer run every 16.
+    or a
+    jp nz,core.refresh
     ld a,(hl)
     and 15
     ret nz
@@ -98,12 +102,21 @@ step:
     ld (hl),0
     ld a,(ay.active)
     cp 3
-    jp nz,check.done
+    jr nz,.end_phase
     ld a,(ay.chip)
     or a
-    jp nz,check.done
+    jr nz,.end_phase
     inc a
     call ay.select
+    jp core.refresh
+.end_phase:
+    ; Check every selected PSG with fixed patterns before the long phase.
+    ld hl,check.phase
+    ld a,(hl)
+    cp check.bus_random
+    jp z,check.done
+    inc (hl)
+    call ay.first
     jp core.refresh
 
 transaction:
@@ -147,9 +160,10 @@ draw:
     INK theme.current.text
     TEXT 5,2,"PSG 1"
     TEXT 6,2,"PSG 2"
-    TEXT 8,2,"0/1 Fixed   ! Mismatch"
+    TEXT 8,2,"0/1 Stuck   ! Mismatch"
     TEXT 9,2,"+ OK   - Not tested"
-    TEXT 11,2,"PSG       Batch"
+    TEXT 11,2,"PSG"
+    call report.counters
 .data:
     ld ix,lines
     ATXY 5,9
@@ -158,24 +172,32 @@ draw:
     ATXY 6,9
     call display
     INK theme.current.value
+    ld a,(core.finished)
+    or a
+    jr nz,.finished             ; silence has already reselected PSG 1
     ATXY 11,6
     ld a,(ay.chip)
     inc a
     call ui.nibble
+    ld l,9
+    ld a,(check.phase)
+    ld de,report.stages
+    call ui.choice
     ld a,(burst)
     ld e,a : ld d,0
-    ld a,(core.finished)
-    or a
-    jr z,.batch
-    ld a,(core.kind)
-    cp 10
-    ld de,5
-    jr z,.batch
+    jr .batch
+.finished:
     ld de,256
 .batch:
-    ATXY 11,18
-    call ui.number
-    call report.counters
+    ATXY 11,17
+    call ui.decimal
+    ld a,(check.phase)
+    cp check.bus_random
+    ld de,fixed_total
+    jr nz,.total
+    ld de,random_total
+.total:
+    call ui.print
     ld a,(ay.detected)
     or a
     jr nz,.result
@@ -185,40 +207,36 @@ draw:
     INK theme.current.warning
     TEXT 20,2,"Check PSG / bus readback"
 .result:
-    ld a,(check.badchip)
-    or a
-    jp nz,report.failure
-    ld a,(core.finished)
-    or a
-    ret z
-    ld a,(core.repeat)
-    or a
-    ret nz
-    jp report.passed
+    jp report.progress
+fixed_total: db " / ",'0'+reg_count,"  ",0
+random_total: db " / 256",0
+
 display:
     ld b,#80
 .bit:
-    INK theme.current.text
     ld a,(ix)
     or (ix+1)
     ld c,'-'
+    ld a,(theme.current.text)
     jr z,.print
-    INK theme.current.success
     ld a,(ix+2)
     and b
     ld c,'+'
+    ld a,(theme.current.success)
     jr z,.print
-    INK theme.current.error
     ld a,(ix)
     and b
     ld c,'0'
-    jr z,.print
+    jr z,.fail
     ld a,(ix+1)
     and b
     ld c,'1'
-    jr z,.print
+    jr z,.fail
     ld c,'!'
+.fail:
+    ld a,(theme.current.error)
 .print:
+    ld (ui.ink),a
     ld a,c
     call ui.char
     srl b

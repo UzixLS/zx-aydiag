@@ -7,6 +7,9 @@ from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
 
 
+AY_BUS, AY_DEVICE, AY_STEREO, AY_REPEAT = range(10,14)
+
+
 def finish(z, budget=150):
     for frame in range(budget):
         if z.val('core.finished'):
@@ -160,8 +163,8 @@ def registers():
     for n,fault in [(1,None),(2,'missing')]:
         z = Spectrum(n,fault)
         z.choose(0)
-        z.choose(12)
-        z.choose(12)
+        z.choose(AY_DEVICE)
+        z.choose(AY_DEVICE)
         z.choose(0)
         finish(z)
         assert z.val('check.errors',2) > 0
@@ -177,7 +180,7 @@ def registers():
         assert z.mem[0x4101] == 123 and z.val('check.passes',2) == 1
     z = Spectrum(2,'stuck')
     z.choose(0)
-    z.choose(14)
+    z.choose(AY_REPEAT)
     z.choose(2)
     finish(z)
     n = z.val('check.errors',2)
@@ -217,7 +220,7 @@ def families():
         z = Spectrum()
         z.choose(0)
         if repeat:
-            z.choose(14)
+            z.choose(AY_REPEAT)
         z.choose(1)
         z.fault = 'missing'
         z.yamaha = {0}
@@ -232,6 +235,69 @@ def families():
 
 
 
+def bus_phases():
+    regs = (0,2,4,11,12)
+    patterns = [0,255,85,170] + [1<<i for i in range(8)] + [255^(1<<i) for i in range(8)]
+    for chips in (1,2):
+        z = Spectrum(chips)
+        z.choose(Root.AY)
+        assert z.val('core.split') == 11 and 'I/O stress' not in z.screen()
+        assert z.screen().count('Data bus test') == 1
+        for _ in range(AY_BUS):
+            z.press('A')
+        z.frame('!')  # Probe has finished. Capture only the test transactions.
+        events = []
+        faults = set()
+
+        def trace(op,chip,reg,value):
+            if reg not in regs:
+                return value
+            events.append((op,chip,reg,value))
+            if chip == 0 and op not in faults:
+                if op == 'write' and (reg,value) == (4,255):
+                    faults.add(op)
+                    return value ^ 8
+                if op == 'read' and (reg,value) == (0,0x3c):
+                    faults.add(op)
+                    return value ^ 32
+            return value
+
+        z.fault = trace
+        for chip in range(chips):
+            assert f'PSG {chip+1}  FIXED' in z.screen()
+            for _ in range(5):
+                z.frame()
+        assert [(chip,r,v) for _,chip,r,v in events[::3]] == [
+            (chip,r,v) for chip in range(chips) for r in regs for v in patterns]
+        assert faults == {'write'} and z.val('check.errors',2) == 2
+        assert z.val('check.passes',2) == 0
+        assert 'RANDOM' in z.screen().splitlines()[11]
+        assert 'FIXED' in z.screen().splitlines()[16]
+        assert finish(z,550) == 256*chips
+        assert len(events) == 3*4196*chips
+        for w,r1,r2 in zip(events[::3],events[1::3],events[2::3]):
+            assert (w[0],r1[0],r2[0]) == ('write','read','read')
+            assert w[1:3] == r1[1:3] == r2[1:3]
+        assert [chip for _,chip,_,_ in events[300*chips::3]] == [
+            chip for chip in range(chips) for _ in range(4096)]
+        assert faults == {'write','read'} and z.val('check.errors',2) == 3
+        assert z.val('check.passes',2) == 1
+        assert z.val('check.badreg') == 4 and z.val('check.delta') == 8
+        assert z.val('bus.lines',4) >> 16 == 0x2028
+        assert 'FIXED' in z.screen().splitlines()[16]
+        assert f'PSG {chips}  RANDOM' in z.screen() and '256 / 256' in z.screen()
+        z.fault = None
+        z.press('!')
+        assert 'FIXED' in z.screen() and 'FIRST ERROR' not in z.screen()
+        assert not z.val('check.errors',2) and not z.val('check.passes',2)
+        assert z.val('bus.lines',4) >> 16 == 0
+        finish(z,550)
+        assert 'PASS' in z.screen() and z.val('check.passes',2) == 1
+        z.press(' ')
+        assert z.val('core.selected') == AY_BUS
+        silent(z)
+
+
 def bus():
     for line in range(8):
         mask = 1 << line
@@ -240,8 +306,8 @@ def bus():
                 return value | mask if high else value & ~mask
             z = Spectrum(1, stuck)
             z.choose(0)
-            z.choose(10)
-            finish(z)
+            z.choose(AY_BUS)
+            finish(z,550)
             assert z.val('ay.detected') == 0
             assert z.val('bus.lines', 4) >> 16 == mask
             assert z.screen().splitlines()[5][9+7-line] == str(high)
@@ -250,8 +316,8 @@ def bus():
     for op, errors, retry in [('read',1,32), ('write',2,0)]:
         z = Spectrum()
         z.choose(0)
-        z.choose(14)
-        z.choose(11)
+        z.choose(AY_REPEAT)
+        z.choose(AY_BUS)
         count = 0
 
         def transient(action, chip, reg, value):
@@ -267,14 +333,40 @@ def bus():
         assert z.val('check.badchip') == 2 and z.val('check.delta') == 32
         assert z.mem[z.labels['bus.lines']+7] == retry
         assert '++!+++++' in z.screen()
+        assert 'RANDOM' in z.screen().splitlines()[16]
+        seed = z.val('bus.seed',2)
         # A sentinel outside all changed fields detects full clears on repeat.
         z.mem[0x4101] = 123
         z.frame()
+        assert 'FIXED' in z.screen().splitlines()[11]
+        assert z.val('bus.seed',2) == seed
         finish(z, 550)
+        assert z.val('bus.seed',2) not in (1,seed)
+        assert z.mem[z.labels['bus.lines']+7] == retry
+        assert 'RANDOM' in z.screen().splitlines()[16]
         assert z.val('check.errors', 2) == errors and z.val('check.passes', 2) == 2
         assert z.mem[0x4101] == 123 and 'FIRST ERROR' in z.screen()
         z.press(' ')
         silent(z)
+
+    # No readback fills the counter rapidly. Saturation must preserve the
+    # original error even when another combined pass starts.
+    z = Spectrum(0)
+    z.choose(Root.AY)
+    z.choose(AY_REPEAT)
+    z.choose(AY_BUS)
+    for _ in range(5):
+        finish(z,550)
+        z.frame()
+    assert z.val('check.errors',2) == 65535 and z.val('check.badpass',2) == 1
+    assert 'Check PSG / bus readback' in z.screen()
+    for frames in (1,22,300):
+        for _ in range(frames):
+            z.frame()
+        z.press(' ')
+        assert z.val('core.state') == 1 and z.val('core.selected') == AY_BUS
+        z.choose(AY_BUS)
+    z.press(' ')
 
 
 def manual():
@@ -356,7 +448,7 @@ def listening():
             z = Spectrum()
             z.choose(0)
             if wiring:
-                z.choose(13)
+                z.choose(AY_STEREO)
             z.choose(kind)
             seen = []
             levels = set()
@@ -1043,6 +1135,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,families,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,four_voices,multichannel_wav,sweep_controls,response,rtttl_pitch,device_selection,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,families,bus_phases,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,four_voices,multichannel_wav,sweep_controls,response,rtttl_pitch,device_selection,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)

@@ -42,10 +42,6 @@ draw:
     ld (last_types),a
     xor a
     ld (last_phase),a
-    ld (last_errors),a
-    ld (last_errors+1),a
-    ld (last_passes),a
-    ld (last_passes+1),a
     INK theme.current.text
     TEXT 4,2,"Detected"
     TEXT 5,2,"Stage"
@@ -54,7 +50,6 @@ draw:
     INK theme.current.text
     TEXT 8,2,"PSG1"
     TEXT 9,2,"PSG2"
-    INK theme.current.text
     TEXT 11,2,"+ Pass   ! Fail   - Untested"
     call counters
 update:
@@ -107,6 +102,8 @@ update:
     call row
     ATXY 9,17
     call row
+; Shared by the register and bus reports. Paint the first failure only once.
+progress:
     ld hl,(check.passes)
     ld de,(last_passes)
     or a
@@ -148,10 +145,8 @@ counters:
     INK theme.current.text
     TEXT 13,2,"Passes         Errors"
     call passes
-    ld de,0
 errors:
     push de
-    INK theme.current.text
     ld de,(check.errors)
     ld (last_errors),de
     ld a,d
@@ -180,7 +175,7 @@ failure:
     TEXT 16,2,"PSG"
     ld a,(check.badchip)
     call ui.nibble
-    TEXT 16,12,"Register #"
+    TEXT 16,16,"Register #"
     ld a,(check.badreg)
     call ui.hex
     TEXT 18,2,"EXP    READ    XOR"
@@ -194,9 +189,13 @@ failure:
     ATXY 19,17
     ld a,(check.delta)
     call ui.hex
-    ld a,(core.kind)
-    cp 10
-    ret nc
+    ld a,(check.badphase)
+    cp check.bus_fixed
+    jr c,.digital
+    ATXY 16,8
+    ld de,stages
+    jp ui.choice
+.digital:
     ld a,(ay.detected)
     or a
     ret nz
@@ -244,7 +243,9 @@ first: db "PSG 1 ONLY      ",0
 second: db "PSG 2 ONLY      ",0
 both: db "TWO SELECTORS   ",0
 single: db "SINGLE / SHARED ",0
-stages: dw cfg,cfg,read,address,pair
+stages: dw cfg,cfg,read,address,pair,fixed,random
+fixed: db "FIXED ",0
+random: db "RANDOM",0
 cfg: db "CONFIGURATION",0
 read: db "REGISTER BITS",0
 address: db "ADDRESSES    ",0

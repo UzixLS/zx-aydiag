@@ -9,7 +9,10 @@ expected: db 0
 actual: db 0
 delta: db 0
 results: block 28,0            ; 0 untested, 1 OK, 2 fail
+badphase: db 0
 phase: db 0                     ; 1 config / 2 bits / 3 addresses / 4 banks
+bus_fixed equ 5
+bus_random equ 6
 reg: db 0
 mask: db 0
 seen: db 0
@@ -301,6 +304,8 @@ observe:
     call increment
     ld (badpass),hl
     pop hl
+    ld a,(phase)
+    ld (badphase),a
     ld a,(ay.chip)
     inc a
     ld (badchip),a
