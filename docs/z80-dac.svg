@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="490" font-family="sans-serif" font-size="14" fill="#192844">
+<rect width="100%" height="100%" fill="#f7fafc"/>
+<text x="60" y="28" font-size="19">AYDiag   /   Frequency response   ·   dB re 1 kHz</text>
+<path d="M91.09563232936748 78V438" stroke="#dee5ec"/><text x="91.09563232936748" y="460" text-anchor="middle">31</text>
+<path d="M180.42052325365898 78V438" stroke="#dee5ec"/><text x="180.42052325365898" y="460" text-anchor="middle">63</text>
+<path d="M266.72631791918377 78V438" stroke="#dee5ec"/><text x="266.72631791918377" y="460" text-anchor="middle">125</text>
+<path d="M354.0357907515103 78V438" stroke="#dee5ec"/><text x="354.0357907515103" y="460" text-anchor="middle">250</text>
+<path d="M441.34526358383675 78V438" stroke="#dee5ec"/><text x="441.34526358383675" y="460" text-anchor="middle">500</text>
+<path d="M528.6547364161632 78V438" stroke="#dee5ec"/><text x="528.6547364161632" y="460" text-anchor="middle">1000</text>
+<path d="M615.9642092484897 78V438" stroke="#dee5ec"/><text x="615.9642092484897" y="460" text-anchor="middle">2000</text>
+<path d="M703.2736820808161 78V438" stroke="#dee5ec"/><text x="703.2736820808161" y="460" text-anchor="middle">4000</text>
+<path d="M790.5831549131427 78V438" stroke="#dee5ec"/><text x="790.5831549131427" y="460" text-anchor="middle">8000</text>
+<path d="M877.8926277454692 78V438" stroke="#dee5ec"/><text x="877.8926277454692" y="460" text-anchor="middle">16000</text>
+<path d="M64 438H906" stroke="#c7d6e2"/><text x="52" y="443" text-anchor="end">-48</text>
+<path d="M64 402H906" stroke="#c7d6e2"/><text x="52" y="407" text-anchor="end">-42</text>
+<path d="M64 366H906" stroke="#c7d6e2"/><text x="52" y="371" text-anchor="end">-36</text>
+<path d="M64 330H906" stroke="#c7d6e2"/><text x="52" y="335" text-anchor="end">-30</text>
+<path d="M64 294H906" stroke="#c7d6e2"/><text x="52" y="299" text-anchor="end">-24</text>
+<path d="M64 258H906" stroke="#c7d6e2"/><text x="52" y="263" text-anchor="end">-18</text>
+<path d="M64 222H906" stroke="#c7d6e2"/><text x="52" y="227" text-anchor="end">-12</text>
+<path d="M64 186H906" stroke="#c7d6e2"/><text x="52" y="191" text-anchor="end">-6</text>
+<path d="M64 150H906" stroke="#c7d6e2"/><text x="52" y="155" text-anchor="end">0</text>
+<path d="M64 114H906" stroke="#c7d6e2"/><text x="52" y="119" text-anchor="end">6</text>
+<path d="M64 78H906" stroke="#c7d6e2"/><text x="52" y="83" text-anchor="end">12</text>
+<text x="60" y="57" fill="#1557ba">CH 1   ·   1 kHz = -6.1 dBFS</text>
+<polyline points="90.87,149.55 123.52,149.57 151.28,149.56 180.40,149.56 210.54,149.61 238.59,149.57 266.60,149.57 297.85,149.59 325.90,149.62 354.10,149.62 383.12,149.61 413.26,149.62 441.36,149.68 470.43,149.78 500.55,149.86 528.65,150.00 556.77,150.26 587.85,150.66 615.96,151.28 644.07,152.26 673.17,153.90 703.27,156.56 731.38,160.71" fill="none" stroke="#1557ba" stroke-width="2"/>
+<circle cx="90.87123923796558" cy="149.55246311744588" r="3" fill="#1557ba"><title>30.94 Hz, +0.07 dB</title></circle>
+<circle cx="123.51691671793463" cy="149.5697866169291" r="3" fill="#1557ba"><title>40.10 Hz, +0.07 dB</title></circle>
+<circle cx="151.2787168943205" cy="149.55669877846185" r="3" fill="#1557ba"><title>49.99 Hz, +0.07 dB</title></circle>
+<circle cx="180.39709083921548" cy="149.56140807099018" r="3" fill="#1557ba"><title>62.99 Hz, +0.07 dB</title></circle>
+<circle cx="210.5384786969628" cy="149.60530996962484" r="3" fill="#1557ba"><title>80.02 Hz, +0.07 dB</title></circle>
+<circle cx="238.58818972664696" cy="149.5690515383374" r="3" fill="#1557ba"><title>99.98 Hz, +0.07 dB</title></circle>
+<circle cx="266.60324908332825" cy="149.56545688006568" r="3" fill="#1557ba"><title>124.88 Hz, +0.07 dB</title></circle>
+<circle cx="297.8479515292893" cy="149.58554971315857" r="3" fill="#1557ba"><title>160.03 Hz, +0.07 dB</title></circle>
+<circle cx="325.8976625589735" cy="149.6163426106753" r="3" fill="#1557ba"><title>199.95 Hz, +0.06 dB</title></circle>
+<circle cx="354.0972801076144" cy="149.6244075647271" r="3" fill="#1557ba"><title>250.12 Hz, +0.06 dB</title></circle>
+<circle cx="383.1234087583992" cy="149.60966457533718" r="3" fill="#1557ba"><title>314.94 Hz, +0.07 dB</title></circle>
+<circle cx="413.2647966161466" cy="149.62273838753714" r="3" fill="#1557ba"><title>400.09 Hz, +0.06 dB</title></circle>
+<circle cx="441.36063873716415" cy="149.68102363394945" r="3" fill="#1557ba"><title>500.06 Hz, +0.05 dB</title></circle>
+<circle cx="470.43288159072574" cy="149.78217310165678" r="3" fill="#1557ba"><title>629.88 Hz, +0.04 dB</title></circle>
+<circle cx="500.5454421355019" cy="149.86413356518312" r="3" fill="#1557ba"><title>799.99 Hz, +0.02 dB</title></circle>
+<circle cx="528.6470481356666" cy="150.0" r="3" fill="#1557ba"><title>999.94 Hz, +0.00 dB</title></circle>
+<circle cx="556.768258957235" cy="150.25854632223246" r="3" fill="#1557ba"><title>1250.06 Hz, -0.04 dB</title></circle>
+<circle cx="587.8549149678283" cy="150.6630279392661" r="3" fill="#1557ba"><title>1599.98 Hz, -0.11 dB</title></circle>
+<circle cx="615.9565209679931" cy="151.2799841833138" r="3" fill="#1557ba"><title>1999.88 Hz, -0.21 dB</title></circle>
+<circle cx="644.068506247134" cy="152.25912914807938" r="3" fill="#1557ba"><title>2499.94 Hz, -0.38 dB</title></circle>
+<circle cx="673.1738452797623" cy="153.89682813112321" r="3" fill="#1557ba"><title>3149.78 Hz, -0.65 dB</title></circle>
+<circle cx="703.2659938003196" cy="156.5604508015814" r="3" fill="#1557ba"><title>3999.76 Hz, -1.09 dB</title></circle>
+<circle cx="731.3779790794605" cy="160.70854007827347" r="3" fill="#1557ba"><title>4999.88 Hz, -1.78 dB</title></circle>
+<text x="915" y="460">Hz</text></svg>
