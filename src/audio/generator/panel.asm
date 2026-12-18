@@ -10,11 +10,11 @@ clock_info:
     TEXT 18,2,"Calculated            Hz"
     INK theme.current.value
     ld de,(synth.rate)
-    ATXY 17,17
-    call ui.decimal
+    ATXY 17,18
+    call ui.number
 actual:
     INK theme.current.value
     ld de,(synth.actual)
-    ATXY 18,17
-    jp ui.decimal
+    ATXY 18,18
+    jp ui.number
     endmodule

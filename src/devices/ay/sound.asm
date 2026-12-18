@@ -13,7 +13,7 @@ running: db 0
 params:
     field_t chip_name,target,1,chips
     field_t chan_name,channel,2,channels
-    field_t pitch_name,period,4095,0
+    field_t pitch_name,period,4095,0,period_steps
     field_t amp_name,volume,15,0
     field_t mix_name,mixer,3,mixes
     field_t noise_name,noise,31,0
@@ -21,6 +21,7 @@ params:
     field_t speed_name,envelope,65535,0
     field_t shape_name,shape,15,0
     field_t fields.step_name,fields.step_size,3,fields.steps
+period_steps: dw 1,1,10,100
 chip_name: db "PSG",0
 chan_name: db "Channel",0
 pitch_name: db "Tone period",0
@@ -89,6 +90,14 @@ step:
     jp play
 draw:
     call fields.draw
+    INK theme.current.text
+    TEXT 16,2,"Tone step"
+    ld a,(fields.step_size)
+    ld de,period_steps
+    call ui.lookup
+    ATXY 16,18
+    INK theme.current.value
+    call ui.number
     ld a,(running)
     jp fields.status
 
@@ -302,6 +311,9 @@ draw:
     ld a,(core.finished)
     or a
     jr z,.live
+    ld a,(core.repeat)
+    or a
+    ret nz
     ld a,(ay.active)
     or a
     jr z,.missing

@@ -160,7 +160,24 @@ binary:
     ret
 
 ; DE = unsigned 16-bit value. Fixed 5-column field.
+; Left-justify editable values, overwriting any old trailing digits.
+number:
+    ld a,l
+    add a,5
+    ld (limit+1),a
+    call decimal.digits
+.pad:
+limit:
+    ld a,0
+    cp l
+    ret z
+    ld a,' '
+    call char
+    jr limit
 decimal:
+    xor a
+    ld (limit+1),a
+.digits:
     xor a
     ld bc,10000
     call .digit
@@ -191,8 +208,12 @@ decimal:
     ld a,c
     cp '0'
     jr nz,.show
+    ld a,(limit+1)
+    or a
+    jr nz,.skip
     ld a,' '
     call char
+.skip:
     xor a
     ret
 .show:

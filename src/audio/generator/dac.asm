@@ -227,7 +227,7 @@ draw:
     INK theme.current.title
     TEXT 3,2,"Ports                   "
     ld de,(ports)
-    ATXY 3,10
+    ATXY 3,18
     ld b,4
 .port:
     ld a,(de)
@@ -263,7 +263,7 @@ draw:
     jp nz,generator.actual
 .na:
     INK theme.current.value
-    TEXT 18,17,"  N/A"
+    TEXT 18,18,"N/A  "
     ret
 draw_mask:
     INK theme.current.title

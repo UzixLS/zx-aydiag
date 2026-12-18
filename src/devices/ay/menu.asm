@@ -9,7 +9,7 @@ tests:
     test_t sound,listen.init,listen.step,listen.draw,listen.stop
     test_t compare,listen.init,listen.step,listen.draw,listen.stop
     test_t generator,tone.init,tone.step,tone.draw,ay.silence
-    test_t edit,editor.init,editor.step,editor.draw,ay.silence
+    test_t edit,editor.init,editor.step,editor.draw,editor.stop
     test_t song,music.init,music.step,music.draw,ay.silence
     dw 0
 options:

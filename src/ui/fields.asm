@@ -4,6 +4,7 @@ name word
 addr word
 max word
 choices word
+strides word 0
     ENDS
     module fields
 base: dw 0
@@ -29,7 +30,9 @@ init:
     ret
 locate:
     ld l,a : ld h,0
-    add hl,hl : add hl,hl : add hl,hl
+    add hl,hl
+    ld e,l : ld d,h
+    add hl,hl : add hl,hl : add hl,de
     ld de,(base)
     add hl,de
     push hl : pop ix
@@ -65,8 +68,14 @@ key:
     ld a,(ix+field_t.max+1)
     or a
     jr z,.small
-    ld a,(step_size)
+    ld e,(ix+field_t.strides)
+    ld d,(ix+field_t.strides+1)
+    ld a,d
+    or e
+    jr nz,.stride
     ld de,increments
+.stride:
+    ld a,(step_size)
     call ui.lookup
 .small:
     pop hl
@@ -76,13 +85,17 @@ key:
     cp INPUT_KEY_LEFT
     jr z,.minus
     add hl,de
-    jr c,.zero
+    jr c,.over
     push hl
     or a
     sbc hl,bc
     pop hl
     jr c,.save
     jr z,.save
+.over:
+    ld a,(ix+field_t.choices+1)
+    or a
+    jr z,.max
 .zero:
     ld hl,0
     jr .save
@@ -90,6 +103,10 @@ key:
     or a
     sbc hl,de
     jr nc,.save
+    ld a,(ix+field_t.choices+1)
+    or a
+    jr z,.zero
+.max:
     ld h,b : ld l,c
 .save:
     pop de
@@ -190,7 +207,7 @@ row:
     call ui.choice
     jr .next
 .number:
-    call ui.decimal
+    call ui.number
 .next:
     pop hl
     pop bc

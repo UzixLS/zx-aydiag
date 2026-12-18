@@ -83,7 +83,10 @@ draw:
     call invoke
     ld a,(finished)
     or a
-    jp nz,ui.done
+    ret z
+    ld a,(repeat)
+    or a
+    jp z,ui.done
     ret
 
 refresh:
@@ -215,6 +218,9 @@ begin_test:
 init_test:
     xor a
     ld (finished),a
+    ld a,(again)
+    or a
+    jr nz,.resume
     call ui.clear
     ld ix,(test)
     ld e,(ix+test_t.name)
@@ -222,6 +228,7 @@ init_test:
     ATXY 2,2
     call ui.print
     call ui.back
+.resume:
     ld ix,(test)
     ld l,(ix+test_t.init)
     ld h,(ix+test_t.init+1)

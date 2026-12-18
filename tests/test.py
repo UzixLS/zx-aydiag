@@ -178,8 +178,20 @@ def manual():
     z.press('P')
     assert z.psg[0][0] == 1 and 'R0    01   01    00000001' in z.screen()
     z.press('!')
+    z.press('!')
     z.press('P')
     assert z.psg[0][0] == 17
+    for hex_digits in ('A0', '6F', 'BB', '39', 'DE', 'C8', '74', '52', '11'):
+        z.press('!')
+        previous = len(z.writes)
+        z.press(hex_digits[0])
+        assert len(z.writes) == previous
+        z.press(hex_digits[1])
+        assert z.psg[0][0] == int(hex_digits, 16)
+    z.press('!')
+    z.press('F')
+    z.press('Q')
+    assert z.psg[0][0] == 17 and not z.val('hex_mode')
     z.press('Q')
     z.press('P')
     for _ in range(16):
@@ -204,11 +216,32 @@ def manual():
     assert z.psg[1][9] == 16
     z.press('A')
     z.press('A')
+    for _ in range(10):
+        z.press('O')
     for _ in range(16):
         z.press('P')
     assert {v for c,r,v in z.writes if c == 1 and r == 13} == set(range(16))
     z.press(' ')
     silent(z)
+
+
+    z.choose(7)
+    for i in range(5,15):
+        assert z.screen().splitlines()[i][18] != ' '
+    for _ in range(9):
+        z.press('A')
+    z.press('O')
+    for _ in range(7):
+        z.press('Q')
+    z.press('P')
+    assert z.val('tone.period', 2) == 352
+    for _ in range(40):
+        z.press('P')
+    assert z.val('tone.period', 2) == 4095
+    for _ in range(42):
+        z.press('O')
+    assert z.val('tone.period', 2) == 0
+    assert z.screen().splitlines()[7][18:23] == '0    '
 
 
 def listening():

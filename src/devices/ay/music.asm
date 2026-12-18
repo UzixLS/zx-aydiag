@@ -98,6 +98,9 @@ draw:
     ld a,(core.finished)
     or a
     jr z,.active
+    ld a,(core.repeat)
+    or a
+    ret nz
     ld a,(ay.active)
     or a
     jr z,.no

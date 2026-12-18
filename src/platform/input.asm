@@ -2,7 +2,30 @@
 ; OUT -  B - pressed key
 ; OUT - AF - garbage
 ; OUT -  C - garbage
+; A modal number field owns 0..9 and A..F (including joystick aliases).
+; No repeat for a digit. CS combinations still use normal navigation.
+hex_mode: db 0
 input_read:
+    ld a,(hex_mode)
+    or a
+    jr z,.keyboard
+    ld a,#fe
+    in a,(#fe)
+    bit 0,a
+    jr z,.keyboard
+    ld hl,hex_keys
+    ld b,#40
+.digit:
+    ld a,(hl)
+    inc hl
+    in a,(#fe)
+    and (hl)
+    ret z
+    inc hl
+    inc b
+    ld a,b
+    cp #50
+    jr c,.digit
 .keyboard:
     xor a                    ; return if no keys pressed
     in a, (#fe)              ; ...
@@ -132,6 +155,9 @@ input_read:
 ; OUT -  B - current pressed key mask
 ; OUT - AF - garbage
 ; OUT -  C - garbage
+hex_keys:
+    db #ef,1,#f7,1,#f7,2,#f7,4,#f7,8,#f7,16,#ef,16,#ef,8
+    db #ef,4,#ef,2,#fd,1,#7f,16,#fe,8,#fd,4,#fb,4,#fd,8
 input_process:
     call input_read
     xor a
@@ -142,6 +168,8 @@ input_process:
     or a                              ; exit if no key pressed
     ret z                             ; ...
 .repeat:
+    bit 6,b
+    ret nz
     ld a, (var_input_key_hold_timer)  ; ...
     dec a                             ; timer--
     jp nz, .repeat_wait               ; if (timer == 0) input_key = current_pressed_key
