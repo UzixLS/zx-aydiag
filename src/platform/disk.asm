@@ -1,0 +1,269 @@
+disk_mode: db 0
+    module playlist
+; The catalog and the selected module share the same 16K page.
+; Keep a cursor per prefix. Count matching entries in directory order.
+positions: db 0,0
+count: db 0
+name: block 8,0
+size: dw 0
+second: dw 0
+valid: db 0
+index: dw 0
+prefix: dw 0
+; Return NZ only on a track switch.
+key:
+    ld a,(disk_mode)
+    or a
+    ret z
+    ld a,(count)
+    cp 2
+    jr c,.none
+    ld hl,(index)
+    ld b,a
+    ld a,(var_input_key)
+    cp INPUT_KEY_RIGHT
+    jr z,.next
+    cp INPUT_KEY_LEFT
+    jr nz,.none
+    ld a,(hl)
+    or a
+    jr nz,.prev
+    ld (hl),b
+.prev:
+    dec (hl)
+    jr .changed
+.next:
+    inc (hl)
+    ld a,(hl)
+    cp b
+    jr c,.changed
+    ld (hl),0
+.changed:
+    call core.suppress
+    call core.refresh
+    ld a,1
+    or a
+    ret
+.none:
+    xor a
+    ret
+draw:
+    ld a,(disk_mode)
+    or a
+    ret z
+    INK theme.current.cursor
+    TEXT 22,1,"O/P Track          SPACE Back"
+    INK theme.current.title
+    ld a,(count)
+    or a
+    jr z,.empty
+    ld de,name
+    ATXY 3,2
+    ld b,8
+    call text
+    ld a,(valid)
+    or a
+    jr z,.bad
+    INK theme.current.text
+    TEXT 3,13,"              "
+    ret
+.empty:
+    INK theme.current.warning
+    TEXT 3,2,"No matching files"
+    ret
+.bad:
+    INK theme.current.error
+    TEXT 3,13,"Invalid file"
+    ret
+text:
+    ld a,(de)
+    call ui.char
+    inc de
+    djnz text
+    ret
+cursor:
+    ld hl,positions
+    ld de,"AY"
+    ld a,(ay.active)
+    cp 3
+    ret nz
+    inc hl
+    ld de,"TS"
+    ret
+; DI, page 0 and BASIC 48 ROM required. Never read more than 64 sectors.
+read:
+    ld c,5
+    ld hl,#c000
+    ld iy,#5c3a
+    call #3d13
+    di
+    ret
+load:
+    ld (index),hl
+    ld (prefix),de
+.reload:
+    di
+    xor a
+    ld (valid),a
+    ld (count),a
+    ld de,0
+    ld b,8
+    call read
+    ld hl,(index)
+    ld de,(prefix)
+    ld c,(hl)
+    push hl
+    ld ix,#c000
+    ld b,128
+    ld hl,0
+    push hl
+.loop:
+    ld a,(ix)
+    and #df
+    cp d
+    jr nz,.skip
+    ld a,(ix+1)
+    and #df
+    cp e
+    jr nz,.skip
+    ld a,(ix+8)
+    and #df
+    cp 'C'
+    jr nz,.skip
+    ld a,(ix+13)
+    dec a
+    cp 64
+    jr nc,.skip
+    ld a,(count)
+    cp c
+    jr nz,.more
+    pop hl
+    push ix
+.more:
+    inc a
+    ld (count),a
+.skip:
+    push de
+    ld de,16
+    add ix,de
+    pop de
+    djnz .loop
+    pop ix
+    pop hl
+    ld a,(count)
+    or a
+    jp z,exit_load
+    cp c
+    jr z,.wrap
+    jr nc,.file
+.wrap:
+    ld (hl),0
+    jp .reload
+.file:
+    push ix : pop hl
+    ld de,name
+    ld bc,8
+    ldir
+    ld l,(ix+11)
+    ld h,(ix+12)
+    ld (size),hl
+    ld a,l
+    or a
+    ld a,h
+    jr z,.aligned
+    inc a
+.aligned:
+    cp (ix+13)
+    jp nz,exit_load
+    ld b,a
+    ld e,(ix+14)
+    ld d,(ix+15)
+    call read
+    ld a,1
+    ld (valid),a
+    jp exit_load
+pt3:
+    call cursor
+    call load
+    ld a,(valid)
+    or a
+    ret z
+    xor a
+    ld (valid),a
+    ld de,(size)
+    ld a,(ay.active)
+    cp 3
+    ld ix,#c000
+    jr nz,.single
+    ld hl,#c000-16
+    add hl,de
+    push hl : pop iy
+    ld hl,420
+    or a
+    sbc hl,de
+    jr nc,exit_load
+    ld hl,signature
+    push iy : pop de
+    ld b,16
+.tag:
+    ld a,(hl)
+    or a
+    jr z,.any
+    ex de,hl
+    cp (hl)
+    ex de,hl
+    jr nz,exit_load
+.any:
+    inc hl : inc de
+    djnz .tag
+    ld e,(iy+4) : ld d,(iy+5)
+    call header
+    jr nc,exit_load
+    add ix,de
+    ld (second),ix
+    ld e,(iy+10) : ld d,(iy+11)
+    push ix : pop hl
+    add hl,de
+    push iy : pop bc
+    or a
+    sbc hl,bc
+    jr nz,exit_load
+.single:
+    call header
+    jr nc,exit_load
+    ld a,1
+    ld (valid),a
+exit_load:
+    ld iy,#5c3a
+    ei
+    ret
+; Both Pro Tracker 3 and Vortex Tracker II headers share this layout.
+; Carry set if the position list, loop point and pattern table fit.
+header:
+    ld hl,201
+    or a
+    sbc hl,de
+    ret nc
+    ld a,(ix+100)
+    or a
+    ret z
+    ld a,(ix+102)
+    cp (ix+101)
+    jr nc,.bad
+    ld l,(ix+103) : ld h,(ix+104)
+    ld a,h
+    or a
+    jr nz,.table
+    ld a,l
+    cp 202
+    jr c,.bad
+.table:
+    inc hl : inc hl : inc hl : inc hl : inc hl
+    or a
+    sbc hl,de
+    ret
+.bad:
+    or a
+    ret
+signature: db "PT3!",0,0,"PT3!",0,0,"02TS"
+    endmodule

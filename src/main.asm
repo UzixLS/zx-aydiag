@@ -19,6 +19,7 @@ begin:
     include "ui/draw.asm"
     include "ui/fields.asm"
     include "audio/generator/waves.asm"
+    include "platform/disk.asm"
     display "Low RAM end ",$
     assert $ <= #8000
 
@@ -83,6 +84,7 @@ footer equ music_end-16
     export stack_top
     export begin
     export dual_song
+    export disk_mode
     savebin "main.bin",begin,end_code-begin
     savebin "music.bin",single_song,music_end-single_song
     ENDIF

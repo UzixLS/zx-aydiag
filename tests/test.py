@@ -49,7 +49,7 @@ def boot():
     z.place(0x5cf4, [sector%16,sector//16])
     z.r[24] = int.from_bytes(basic[19:21], 'little')
     assert z.r[24] == 0x5d3b+basic.index(0xf3)
-    for i, name, file in [(16, b'LYRAII8 C', 'lyraii8'), (32, b'LYRA8MIXC', 'lyra8mix')]:
+    for i, name, file in [(16, b'AY1     C', 'lyraii8'), (32, b'TS1     C', 'lyra8mix')]:
         assert disk[i:i+9] == name
         pos = (disk[i+15]*16+disk[i+14])*256
         length = int.from_bytes(disk[i+11:i+13], 'little')
@@ -59,16 +59,33 @@ def boot():
     disk[1024:1040], disk[16:32] = disk[16:32], bytes([1])*16
     disk[1040:1056] = disk[32:48]
     disk[32:48] = bytes([1])*16
-    z.mem.roms[1][0x3d13] = 0xc9
-    for target in (0x6000, 0x4000, 0xc000, z.labels['dual_song']):
-        z.until(0x3d13)
-        assert z.r[3] == 5
-        start = z.r[6]*256+z.r[7]
-        assert start == target
-        pos = (z.r[4]*16+z.r[5])*256
-        z.place(start, disk[pos:pos+z.r[2]*256])
+    z.mount(disk)
     z.until('core.loop')
-    assert z.screen() == ref.screen() and z.mem[0xc000:end] == ref.mem[0xc000:end]
+    assert z.screen() == ref.screen() and z.val('disk_mode') == 1
+    for i, chips, tag, title in [(1024, 1, b'AY', 'LyraII8 (1991)'), (1040, 2, b'TS', 'LYRA II part 8')]:
+        z.chips = chips
+        z.disk[96:112] = z.disk[i:i+16]
+        z.disk[96:104] = tag + b'LIVE  '
+        z.choose(0)
+        z.choose(9)
+        assert title in z.screen() and 'Ziutek' in z.screen(), z.screen()
+        assert z.val('playlist.count') == 2
+        assert z.val('playlist.valid')
+        z.press('P')
+        assert (tag+b'1').decode() in z.screen()
+        z.press('O')
+        assert (tag+b'LIVE').decode() in z.screen()
+        for _ in range(100):
+            z.frame()
+        z.press(' ')
+        z.press(' ')
+        z.disk[96] = 1
+    z.disk[1040] = 1
+    z.choose(0)
+    z.choose(9)
+    assert 'No matching' in z.screen()
+    z.press(' ')
+    silent(z)
 
 
 def navigation():

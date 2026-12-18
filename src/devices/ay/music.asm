@@ -4,7 +4,25 @@ init:
     ld a,(ay.active)
     or a
     jp z,core.finish
+    ld a,(disk_mode)
+    or a
+    jr z,.embedded
+    call playlist.pt3
+    ld a,(playlist.valid)
+    or a
+    ret z
     di
+    ld a,(ay.active)
+    cp 3
+    jr nz,.primary
+    ld hl,(playlist.second)
+    call pt2.INIT
+.primary:
+    ld hl,#c000
+    jr .one
+.embedded:
+    di
+    ld a,(ay.active)
     cp 3
     ld hl,single_song
     jr nz,.one
@@ -19,6 +37,18 @@ init:
     ret
 
 step:
+    ld a,(disk_mode)
+    or a
+    jr z,.play
+    call playlist.key
+    jr z,.test
+    call ay.silence
+    jp init
+.test:
+    ld a,(playlist.valid)
+    or a
+    ret z
+.play:
     di
     call pt1.PLAY
     ld a,(pt1.SETUP)
@@ -116,17 +146,40 @@ draw:
     TEXT 5,2,"Check device selection"
     ret
 .active:
+    call playlist.draw
+    ld a,(disk_mode)
+    or a
+    jr z,.fixed
+    ld a,(playlist.valid)
+    or a
+    ret z
+    INK theme.current.title
+    ATXY 5,2
+    ld de,#c000+30
+    ld b,28
+    call playlist.text
+    INK theme.current.value
+    ATXY 6,2
+    ld de,#c000+66
+    ld b,28
+    call playlist.text
+    ld a,(ay.active)
+    cp 3
+    jr z,.dual_meters
+    jp .channels
+.fixed:
     ld a,(ay.active)
     cp 3
     jr z,.dual
     TEXT 5,2,"LyraII8 (1991)"
     INK theme.current.value
     TEXT 6,2,"Ziutek"
-    jr .channels
+    jp .channels
 .dual:
     TEXT 5,2,"LYRA II part 8 (2009)"
     INK theme.current.value
     TEXT 6,2,"Ziutek, Voxel 3umf"
+.dual_meters:
     INK theme.current.text
     TEXT 15,2,"PSG2 A"
     TEXT 16,7,"B"

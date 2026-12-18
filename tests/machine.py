@@ -60,7 +60,19 @@ class Spectrum:
             return v
         return 255
 
+    def mount(self, image):
+        self.disk = bytearray(image)
+        # Intercept the ROM sector service with a private OUT followed by RET.
+        self.mem.roms[1][0x3d13:0x3d16] = bytes([0xd3, 0x37, 0xc9])
+
     def write_port(self, r, port, value, offset):
+        if port & 255 == 0x37 and hasattr(self, 'disk'):
+            assert r[3] == 5
+            addr = r[6]*256+r[7]
+            pos = (r[4]*16+r[5])*256
+            assert 0 < r[2] <= 110 and addr + r[2]*256 <= 65536
+            self.place(addr, self.disk[pos:pos+r[2]*256])
+            return
         self.out.append((r[25]+offset, port, value))
         if port == 0x7ffd:
             self.mem.out7ffd(value)
