@@ -24,7 +24,7 @@ Music test
   Use any name up to 8 characters.
   AY .PT3   TurboSound .TS   SAA .ETC
   Beeper and Tape Out .RTT
-  DAC .MOD .AD4 .WAV (1/2/4 channels)
+  DAC .MOD or .WAV (1/2/4 channels)
 Repeat ON loops tests until SPACE.
 
 AY / YM / TurboSound
@@ -85,8 +85,9 @@ Covox / SounDrive
 Signal generator  Select waveform and
   channels. Scan plays one at a time.
   DC holds a code. BIT WALK tests bits.
-Music test        MOD, Sidewalk or WAV.
+Music test        MOD at 8 kHz or WAV.
   In Paso, Ch 2 joins on the second row.
+  In Toxic, Ch 3 joins after 9 seconds.
   MOD voices 1+4 left, 2+3 right.
   Mono mixes all four. O/P changes song.
   Stereo A left, B right. SounDrive
@@ -100,4 +101,6 @@ Signal generator  Tone/noise on A-F.
 Sound test        Left then right on
   each of the six channels.
 Music test        Six-channel E-Tracker.
+  Left/right bars show levels 0-F.
+  T marks tone, N marks noise.
 Register editor   Write 21 registers.

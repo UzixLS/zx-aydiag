@@ -50,7 +50,7 @@ class GeneralSound(Spectrum):
 
 
 def gs_covox():
-    for mode in ('generator','sweep','editor','tone','wav','mod'):
+    for mode in ('generator','sweep','editor','embedded','wav','mod'):
         z = GeneralSound()
         if mode in ('wav','mod'):
             z.mount(wav_disk() if mode == 'wav' else (BUILD/'main.trd').read_bytes())

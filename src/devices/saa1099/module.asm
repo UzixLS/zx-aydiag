@@ -1,10 +1,11 @@
     include "driver.asm"
+    include "music_view.asm"
     module saa
 name: db "SAA1099",0
 tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,channels,next,show,stop
-    test_t generator.song,song,play,music_screen,stop
+    test_t generator.song,song,play,saa_view.draw,stop
     test_t editor.name,saa_edit.init,editor.step,editor.draw,editor.stop
     dw 0
 options:
@@ -246,23 +247,7 @@ play:
     ld a,(etracker.looped)
     or a
     jp nz,core.finish
-    ATXY 10,2
-    ld de,etracker.image
-    ld b,6
-.loop:
-    ld a,(de)
-    call ui.hex
-    inc de
-    inc l
-    djnz .loop
-    ret
-music_screen:
-    call playlist.draw
-    INK theme.current.title
-    TEXT 5,2,"E-Tracker / SAA1099"
-    INK theme.current.value
-    TEXT 8,2,"A  B  C  D  E  F   R/L"
-    ret
+    jp saa_view.update
 
 sweep_driver: sweep_t core.noop,saa_tone,stop,0,31,7800,31,6300
 saa_tone:

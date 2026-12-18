@@ -24,7 +24,7 @@ Music test
   Любое имя до 8 символов.
   AY .PT3   TurboSound .TS   SAA .ETC
   Beeper и Tape Out .RTT
-  ЦАП .MOD .AD4 .WAV (1/2/4 канала)
+  ЦАП .MOD или .WAV (1/2/4 канала)
 Repeat ON повторяет тест до SPACE.
 
 AY / YM / TurboSound
@@ -85,8 +85,9 @@ Covox / SounDrive
 Signal generator  Выбор формы и каналов.
   Scan обходит каналы по одному. DC даёт
   постоянный код, BIT WALK - бегущую 1.
-Music test        MOD, Sidewalk или WAV.
+Music test        MOD на 8 кГц или WAV.
   В Paso канал 2 вступает со строки 2.
+  В Toxic канал 3 вступает через 9 с.
   MOD 1 и 4 слева, 2 и 3 справа.
   В моно слышны все. O/P меняет трек.
   Стерео A слева, B справа. У SounDrive
@@ -100,4 +101,6 @@ Signal generator  Тон и шум на A-F.
 Sound test        Каждый из шести каналов
   звучит сначала слева, затем справа.
 Music test        E-Tracker на 6 каналов.
+  Шкалы слева и справа - уровни 0-F.
+  T - тон, N - шум.
 Register editor   Запись в 21 регистр.

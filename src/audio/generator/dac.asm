@@ -242,9 +242,6 @@ all_outputs:
     inc a
     ld e,a
     jp route.mask
-sine_output:
-    call all_outputs
-    jr make_sine
 fixed_route:
     call open
     ld a,(dac.scan)
@@ -254,21 +251,6 @@ fixed_route:
     call dac.route
     pop af
     ld (dac.scan),a
-    ret
-make_sine:
-    ld hl,(waves.amplitude)
-    push hl
-    ld hl,(waves.offset)
-    push hl
-    ld a,50
-    ld (waves.amplitude),a
-    ld a,128
-    ld (waves.offset),a
-    call sine_shape
-    pop hl
-    ld (waves.offset),hl
-    pop hl
-    ld (waves.amplitude),hl
     ret
 sine_shape:
     ld hl,(waves.shape)

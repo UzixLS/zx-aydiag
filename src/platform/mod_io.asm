@@ -1,4 +1,4 @@
-; Resident bridge. The standard MOD stays in banks 0/4. The player
+; Resident bridge. TRD uses banks 0/4. The built-in MOD uses bank 4. The player
 ; runs in uncontended bank 6, including sample data and gain tables.
     module mod_io
 scratch equ pt3.second
@@ -14,9 +14,14 @@ copy:
     ld a,b
     or c
     ret z
+    ld a,(disk_mode)
+    or a
+    ld a,1
+    jr z,.page
     ld a,h
     rlca : rlca
     and 1
+.page:
     push hl
     push bc
     call playlist.page_in

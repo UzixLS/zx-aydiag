@@ -42,6 +42,8 @@ class Spectrum:
         if load:
             self.place(0x6000, (BUILD / (binary+'.bin')).read_bytes())
             self.place(0xc000, (BUILD / 'music.bin').read_bytes())
+            score = Path('res/music/paso.mod').read_bytes()
+            self.mem.banks[4][:len(score)] = score
             player = (BUILD / 'mod.bin').read_bytes()
             self.mem.banks[6][:len(player)] = player
             self.r[24] = self.labels['main']
@@ -112,9 +114,10 @@ class Spectrum:
 
     def frame(self, key=''):
         self.key = key
-        # A two-bank PCM file may run in one dispatch (28 MHz delay loop).
-        pcm = self.val('core.pump', 2) == self.labels['pcm.pump']
-        self.until('core.loop', 65000000 if pcm else 1200000)
+        # A two-bank PCM file or a long MOD row can run in one dispatch.
+        pump = self.val('core.pump', 2)
+        budget = {self.labels['pcm.pump']:65000000, self.labels['mod_mixer.pump']:2400000}
+        self.until('core.loop', budget.get(pump,1200000))
         assert self.r[27] == 2
 
     def press(self, key):

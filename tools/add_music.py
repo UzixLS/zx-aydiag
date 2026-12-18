@@ -57,8 +57,6 @@ def classify(path, data):
     elif extension == '.mod':
         check_mod(data)
         return 'MOD'
-    elif extension == '.ad4' and len(data) == 3072 and data[192:196] == b'AD4\x01':
-        return 'AD4'
     elif extension == '.wav':
         if (len(data)>44 and data[:4] == b'RIFF'
                 and struct.unpack_from('<I',data,40)[0] == len(data)-44):

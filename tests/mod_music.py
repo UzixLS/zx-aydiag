@@ -33,14 +33,14 @@ def reference(data):
                 if instrument:
                     pcm, vol, first, length = samples[instrument]
                     assert period
-                    voices[lane] = [pcm, vol, first, length, 0, round(3546895*256/(4000*period))]
+                    voices[lane] = [pcm, vol, first, length, 0, round(3546895*256/(8000*period))]
                 if effect == 12 and voices[lane]:
                     voices[lane][1] = value
                 elif effect == 15:
                     speed = value
                 elif effect == 13:
                     stop = True
-            audio = np.full((80*speed,4), 128, np.uint8)
+            audio = np.full((160*speed,4), 128, np.uint8)
             for lane, voice in enumerate(voices):
                 if not voice:
                     continue
@@ -57,11 +57,20 @@ def reference(data):
                 break
 
 
+def check_timing(trace, channels, clock):
+    # Polling and the four wrap checks repeat on an eight-sample cycle.
+    stamps = np.array([t for t,_,_ in trace[::channels]])
+    intervals = stamps[8:]-stamps[:-8]
+    assert np.all(intervals==intervals[0])
+    assert abs(clock*8/intervals[0]/8000-1)<.01, (clock,channels,intervals[0])
+    assert max(np.diff(stamps)) < clock/8000*1.35
+
+
 def mod_music():
     disk = (BUILD/'main.trd').read_bytes()
     assert b'WAV' not in disk[:2048]
     z = start(6, disk)
-    assert z.val('playlist.count') == 3
+    assert z.val('playlist.count') == 2
     for name, title, rows in [('paso', 'pleasure_to_paso', 384), ('toxic', 'criminal', 640)]:
         path = Path('res/music')/(name+'.mod')
         data = path.read_bytes()
@@ -82,7 +91,7 @@ def mod_music():
                 assert [(p,v) for _,p,v in raw[-4:]] == [(p,128) for p in PORTS[6]]
                 del raw[-4:]
             assert all(p == PORTS[6][j%4] for j,(_,p,_) in enumerate(raw))
-            assert set(np.diff([t for t,_,_ in raw[::4]])) == {887}
+            check_timing(raw, 4, 3546900)
             samples = np.array([v for _,_,v in raw],np.uint8).reshape(-1,4)
             assert np.array_equal(samples, expected), (name,i)
             rendered.append(samples)
@@ -92,7 +101,7 @@ def mod_music():
         assert title in z.screen()
         output = np.vstack(rendered).astype(int).reshape(-1,2,2).sum(axis=2)//2
         with wave.open(str(BUILD/(name+'.wav')),'wb') as wav:
-            wav.setparams((2,1,4000,0,'NONE',''))
+            wav.setparams((2,1,8000,0,'NONE',''))
             wav.writeframes(output.astype(np.uint8).tobytes())
         if name == 'paso':
             quad = rendered[0]
@@ -103,17 +112,15 @@ def mod_music():
             assert np.all(np.vstack(rendered[:64])[:,3] == 128)
             assert min(np.ptp(rendered[64], axis=0)) > 0
         z.press('P')
-    assert 'Sidewalk' in z.screen() and 'Ch 1' not in z.screen()
-    z.press('P')
-    assert 'pleasure_to_paso' in z.screen() and 'Drums' not in z.screen()
+    assert 'PASO.MOD' in z.screen() and 'criminal' not in z.screen()
     z.press(' ')
 
     # Check all mono, stereo and quad layouts, including the turbo delay paths.
     mono = stereo.sum(axis=1)//2
     for profile,ports in {0:(0xfffb,),1:(0xffdd,),3:(0xffdf,),**PORTS}.items():
         z = start(profile,disk)
-        assert z.val('playlist.count') == (2 if len(ports)==1 else 3)
-        for cpu, cycles in enumerate((876,887,896,1749,3500,6999)):
+        assert z.val('playlist.count') == 2
+        for cpu, clock in enumerate((3500000,3546900,3584000,7000000,14000000,28000000)):
             z.mem[z.labels['cpu_index']] = cpu
             z.press('P')
             z.press('O')
@@ -121,7 +128,7 @@ def mod_music():
             z.frame()
             trace = [(t,p,v) for t,p,v in z.out if p!=0x7ffd]
             assert all(p==ports[j%len(ports)] for j,(_,p,_) in enumerate(trace))
-            assert set(np.diff([t for t,_,_ in trace[::len(ports)]])) == {cycles}
+            check_timing(trace,len(ports),clock)
             audio = np.array([v for _,_,v in trace])
             if len(ports)==1:
                 assert np.array_equal(audio,mono)
@@ -130,9 +137,9 @@ def mod_music():
             else:
                 assert np.array_equal(audio,quad.ravel())
         z.frame('K')
-        assert z.val('mod_mixer.remaining',2) == len(quad)-1
+        assert z.val('mod_mixer.remaining',2) == len(quad)//8-1
         z.frame('K')
-        assert z.val('mod_mixer.remaining',2) == len(quad)-1
+        assert z.val('mod_mixer.remaining',2) == len(quad)//8-1
         z.frame('KM')
         assert z.val('core.state') == 1 and not z.val('playlist.bank')
         assert [(p,v) for _,p,v in z.out[-len(ports):]] == [(p,128) for p in ports]
@@ -144,10 +151,40 @@ def mod_files():
     pcm = data[1084+3*1024:]
     # Pattern 15 and the entire sample payload are in the second file bank.
     large = bytearray(data[:1084]+data[1084:2108]*16+pcm)
+    # Leave four unused bytes after the first sample's loop.
+    struct.pack_into('>H',large,48,(1276-4)//2)
     large[950] = 1
     large[952] = 15
     large[1084+15*1024+16+2] = 11     # B00 ends the pass after two rows
     path = BUILD/'test.mod'
+    # Fill all 31 slots and all available sample RAM, including loops
+    # shorter than one group of eight advances at the fastest pitch.
+    worst = bytearray(1084+1024)
+    worst[950] = 1
+    worst[1080:1084] = b'M.K.'
+    for i in range(31):
+        size = 32 if i<30 else 9728-30*32
+        loop = (8,10,26,30)[i%4]
+        struct.pack_into('>HBBHH',worst,42+30*i,size//2,0,64,(size-loop)//2,loop//2)
+        worst.extend(bytes((j*47+i*3)&255 for j in range(size)))
+    for ch in range(4):
+        struct.pack_into('>HBB',worst,1084+4*ch,113,16*(ch+1),0)
+    struct.pack_into('>HBB',worst,1100,0x1000+113,0xf0,0)  # instrument 31
+    path.write_bytes(worst)
+    full,_ = add_tracks(disk,[path])
+    z = start(6,full)
+    z.press('O')
+    assert z.val('playlist.valid')
+    assert z.val('mod_player.target',2) == z.labels['mod_player.gains']
+    for i,expected in enumerate(reference(worst)):
+        z.out.clear()
+        z.frame()
+        raw = [v for _,p,v in z.out if p in PORTS[6]]
+        assert np.array_equal(np.array(raw).reshape(-1,4),expected)
+        if i==6:
+            break
+    z.press(' ')
+
     path.write_bytes(large)
     image, names = add_tracks(disk,[path])
     assert names == ['TEST.MOD']
@@ -159,7 +196,9 @@ def mod_files():
     z.press('O')
     assert 'X.mOd' in z.screen() and z.val('playlist.valid')
     assert z.val('mod_player.speed') == 7
-    assert bytes(z.mem.banks[6][4096:4096+112]) == pcm[:112]
+    first = z.labels['mod_player.samples']
+    # The mixer overwrites the unused tail with 32 bytes from the loop start.
+    assert bytes(z.mem[first:first+2700]) == pcm[:2668]+pcm[1396:1428]
     z.mem[z.labels['core.repeat']] = 1
     z.frame()
     z.frame()
@@ -185,7 +224,7 @@ def mod_files():
         z.press('O')
         assert z.val('playlist.valid')
         if patterns == 14:
-            assert bytes(z.mem.banks[6][4096:4096+2672]) == pcm[:2672]
+            assert bytes(z.mem[first:first+2672]) == pcm[:2672]
         else:
             for _ in range(60):
                 z.frame()
@@ -217,7 +256,7 @@ def mod_files():
         assert not z.val('outputs.active_ports',2) and not z.val('playlist.bank')
         assert z.val('core.pump',2) == z.labels['core.wait_frame']
         z.press('P')
-        assert 'pleasure_to_paso' in z.screen() and z.val('playlist.valid')
+        assert 'PASO.MOD' in z.screen() and z.val('playlist.valid')
         z.press(' ')
 
     for extension in ('wav','mod'):
@@ -233,4 +272,4 @@ def mod_files():
         z.press('O')
         assert not z.val('playlist.valid') and z.mem[0x5b5c] == 16
         z.press('P')
-        assert 'pleasure_to_paso' in z.screen() and z.val('playlist.valid')
+        assert 'PASO.MOD' in z.screen() and z.val('playlist.valid')

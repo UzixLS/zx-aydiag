@@ -10,11 +10,36 @@ code_end:
     assert $ <= #be00
     org #c000
     incbin "build/music.bin"
-payload_end:
+    ; SAVETAP trims zero tails. Preserve terminators even on a cold 128K.
+    db #ff
+music_tail:
     assert $ <= #10000
+    page 4
+    org #c000
+    incbin "res/music/paso.mod"
+    assert $ == #c000+embedded_size
+    db #ff
+    assert $ <= #10000
+    page 6
+    org #c000
+    incbin "build/mod.bin"
+disk_end:
+    db #ff
+    assert (disk_end-begin+255)/256 <= 110
+    page 0
     savesna "main.sna",main
+    ; Omit the assembler's default BASIC stack and user-defined graphics
+    ; from the tape blocks. Keep the SNA's initial system state intact.
+    org code_end
+    db #ff
+    block #c000-$,0
+    org music_tail
+    block #10000-$,0
+    ; SAVETAP skips the system area below #5E00. Program starts at #6000.
+    assert begin >= #5e00
+    emptytap "main.tap"
+    savetap "main.tap",main  ; full snapshot, system variables intentionally omitted
 
-; BASIC 10 CLEAR 24499 : LOAD "" CODE : RANDOMIZE USR main
     MACRO NUMBER n
     db "0",#0e,0,0
     dw n
@@ -22,25 +47,8 @@ payload_end:
     ENDM
 
 ramtop equ #5fb3
-    org #5d3b
-tape:
-    dw #0a00,.end-$-4
-    db #fd
-    NUMBER ramtop
-    db ":",#ef,'""',#af,":",#f9,#c0
-    NUMBER main
-    db #0d
-.end:
-    emptytap "main.tap"
-    savetap "main.tap",BASIC,"AYDiag",tape,tape.end-tape,10
-    savetap "main.tap",CODE,"AYDiag.bin",begin,payload_end-begin
-
 ; As in midiplayer, TR-DOS leaves the next sector in #5cf4 after boot.B.
     page 6
-    org #c000
-    incbin "build/mod.bin"
-disk_end:
-    assert (disk_end-begin+255)/256 <= 110
     org #5d3b
 boot:
     dw #0a00,.end-$-4
@@ -75,15 +83,12 @@ boot:
     savetrd "main.trd","LYRA8MIX.TS",dual_song,saa_song-dual_song  ; trdext3-ok
     savetrd "main.trd","AGAIN.ETC",saa_song,bp_song-saa_song  ; trdext3-ok
     savetrd "main.trd","ENTERTNR.RTT",bp_song,bp_end-bp_song-1  ; trdext3-ok
-    org 0
-    incbin "res/music/paso.mod"
-    assert $ <= 32768
-    savetrd "main.trd","PASO.MOD",0,$  ; trdext3-ok
+    page 4
+    savetrd "main.trd","PASO.MOD",#c000,embedded_size  ; trdext3-ok
     org 0
     incbin "res/music/toxic.mod"
     assert $ <= 32768
     savetrd "main.trd","TOXIC.MOD",0,$  ; trdext3-ok
-    savetrd "main.trd","SIDEWALK.AD4",dac_song,payload_end-dac_song  ; trdext3-ok
 
     ; Text viewers use the three-letter extension, TR-DOS CAT shows .T.
     org 0

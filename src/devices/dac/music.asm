@@ -3,11 +3,9 @@
     module dac_music
 track: db 0,0,0             ; One position per output layout
 outputs_count: db 0
-kind: db 0                   ; WAV, AD4, RTTTL, MOD
+is_mod: db 0
 mod_ext: db "mod"
-ad4_ext: db "ad4"
 wav_ext: db "wav"
-; Every output supports MOD. AD4 requires at least two channels.
 filter:
     call playlist.matches
     ret z
@@ -15,11 +13,6 @@ filter:
     ld de,wav_ext
     call playlist.matches
     jr z,.wav
-    ld a,(outputs_count)
-    cp 2
-    jr c,.done
-    ld de,ad4_ext
-    call playlist.matches
 .done:
     pop de
     ret
@@ -42,7 +35,7 @@ filter:
 init:
     call outputs.init
     xor a
-    ld (kind),a
+    ld (is_mod),a
     ld hl,track
     ld a,(dac.channel_field+field_t.max)
     inc a
@@ -60,17 +53,10 @@ init:
     ld a,(disk_mode)
     or a
     jr nz,.disk
-    ld a,(outputs_count)
-    dec a
-    jr z,.mono
-    ld hl,dac_song
-    jr .score
-.mono:
-    ld a,2
-    ld (kind),a
-    call dac.sine_output
-    ld hl,bp_song
-    jp rtttl.init.start
+    ld (playlist.valid),a
+    ld hl,embedded_size
+    ld (playlist.size),hl
+    jp mod_test.init
 .disk:
     ld de,mod_ext
     ld bc,filter
@@ -84,43 +70,12 @@ init:
     and #df
     cp 'W'
     jp z,pcm.init
-    cp 'M'
-    jp z,mod_test.init
-    ld hl,(playlist.size)
-    ld de,#c00
-    or a
-    sbc hl,de
-    ret nz
-    ld hl,(#c0c0)
-    ld de,#4441
-    or a
-    sbc hl,de
-    ret nz
-    ld hl,(#c0c2)
-    ld de,#0134
-    or a
-    sbc hl,de
-    ret nz
-    ld a,(outputs_count)
-    dec a
-    ret z
-    ld hl,#c000
-.score:
-    ld a,1
-    ld (playlist.valid),a
-    ld (kind),a
-    push hl
-    call dac.open
-    pop hl
-    jp four.init
+    jp mod_test.init
 stop:
     call synth.stop
     call playlist.home
     jp outputs.close
 step:
-    ld a,(kind)
-    cp 2
-    jp z,rtttl.step
     call playlist.key
     jr z,.continue
     call stop
@@ -129,20 +84,14 @@ step:
     ld a,(playlist.valid)
     or a
     ret z
-    ld a,(kind)
+    ld a,(is_mod)
     or a
-    jr nz,.score
+    jp nz,mod_test.step
     ld hl,(pcm.remain)
     ld a,h
     or l
     ret nz
     jp core.finish
-.score:
-    cp 3
-    jp z,mod_test.step
-    call four.step
-    jp lamps
-
 draw:
     call playlist.draw
     INK theme.current.title
@@ -165,36 +114,10 @@ draw:
     ATXY 8,18
     call ui.choice
     INK theme.current.title
-    ld a,(kind)
+    ld a,(is_mod)
     or a
     jr z,.wav
-    dec a
-    jr z,.score
-    cp 2
-    jr nz,.rtttl
     call mod_test.draw
-    jp .sides
-.rtttl:
-    TEXT 6,2,"RTTTL / sine"
-    ret
-.score:
-    TEXT 6,2,"4 voices"
-    ld a,(four.base)
-    ld d,a
-    ld e,#c4
-    ATXY 6,12
-    ld b,16
-    call playlist.text
-    ld a,(outputs_count)
-    cp 4
-    ld de,stereo
-    jr nz,.labels
-    ld de,quad
-.labels:
-    ATXY 13,2
-    call ui.print
-    TEXT 14,2,"Lead   Bass   Keys   Drums"
-    call lamps
     jr .sides
 .wav:
     TEXT 6,2,"PCM 1ch 8bit      Hz"
@@ -212,32 +135,6 @@ draw:
 stereo: db " A      A      B      B",0
 quad:   db " A      B      C      D",0
 
-; Only recolour the four labels at row boundaries, outside the audio loop.
-lamps:
-    ld a,(core.finished)
-    or a
-    ret nz
-    ld hl,(four.cursor)
-    ld de,-4
-    add hl,de
-    ex de,hl
-    ld hl,#5800+14*32+2
-    ld c,4
-.loop:
-    ld a,(de)
-    inc de
-    or a
-    ld a,(theme.current.text)
-    jr z,.paint
-    ld a,(theme.current.success)
-.paint:
-    ld (ui.ink),a
-    ld b,5
-    call ui.fill
-    inc hl : inc hl
-    dec c
-    jr nz,.loop
-    ret
     endmodule
 
 ; Keep track control resident. A stop may unmap the decoder at any point.
@@ -251,11 +148,9 @@ init:
     call mod_io.working
     call mod_player.init
     jp c,playlist.home
-    ld a,3
-    ld (dac_music.kind),a
     ld a,1
+    ld (dac_music.is_mod),a
     ld (playlist.valid),a
-    call mod_output.route
     call dac.open
     ld hl,mod_mixer.pump
     ld (core.pump),hl

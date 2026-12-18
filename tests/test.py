@@ -2,7 +2,7 @@
 import sys
 from machine import BUILD, Root, Spectrum, saa_writes
 from editors import saa_editor, dac_editor, ula_editor
-from dac_music import four_voices, multichannel_wav, wav_disk
+from dac_music import standalone_mod, multichannel_wav, wav_disk
 from mod_music import mod_music, mod_files
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
@@ -61,12 +61,32 @@ def boot():
     sna = (BUILD/'main.sna').read_bytes()
     assert len(sna) == 131103 and int.from_bytes(sna[49179:49181], 'little') == pc
     assert sna[49181] == 16
-    for ram in (sna[27:49179], tape.ram()):
+    for snapshot in (Snapshot.get('build/main.sna'),tape):
         z = Spectrum(load=False)
-        z.place(0x4000, ram)
+        ram = snapshot.ram(-1)
+        for bank in range(8):
+            z.mem.banks[bank][:] = bytes(ram[bank*16384:(bank+1)*16384])
+        for bank,asset in [(4,BUILD.parent/'res/music/paso.mod'), (6,BUILD/'mod.bin')]:
+            data = asset.read_bytes()
+            assert bytes(z.mem.banks[bank][:len(data)]) == data
         z.r[24] = pc
         z.until('core.loop')
         assert z.screen() == ref.screen() and z.mem[0xc000:end] == ref.mem[0xc000:end]
+
+        for profile in (0,4,6):
+            z.dac_menu(profile)
+            z.choose(1)
+            assert 'pleasure_to_paso' in z.screen() and z.val('playlist.valid')
+            z.frame()
+            assert z.val('mod_player.row') == 1
+            z.press(' ')
+            z.press(' ')
+            assert z.mem[0x5b5c] == 16
+        z.choose(Root.AY)
+        z.choose(9)
+        for _ in range(150):
+            z.frame()
+        assert any(c==1 and 8<=r<=10 and v for c,r,v in z.writes)
 
     # Execute the machine code in boot.B. Emulate the sector read at #3D13.
     disk = (BUILD/'main.trd').read_bytes()
@@ -648,6 +668,69 @@ def saa():
         assert z.writes and z.val('check.errors',2) == 0
 
 
+def saa_meters():
+    from skoolkit.ccmiosimulator import CCMIOSimulator
+    for night in (False,True):
+        z = Spectrum(simulator=CCMIOSimulator, tsfm_pro=True)
+        if night:
+            z.choose(Root.THEME)
+            z.mount((BUILD/'main.trd').read_bytes())
+            z.mem[z.labels['disk_mode']] = 1
+        z.choose(Root.SAA)
+        if night:
+            z.option()
+        z.choose(2)
+        rows = z.screen().splitlines()
+        assert ('TSFM Pro' if night else 'SAM #xxFF') in rows[5]
+        assert 'LEFT' in rows[7] and 'RIGHT' in rows[7]
+        assert [rows[r][15] for r in range(9,20,2)] == list('ABCDEF')
+
+        def verify(levels, tone, noise):
+            for i,packed in enumerate(levels):
+                row = 9+2*i
+                attr = 0x5800+row*32
+                bitmap = 0x4000+(row//8)*2048+(row%8)*32
+                for column,mask in ((13,tone),(17,noise)):
+                    active = (0x04 if night else 0x20)
+                    blank = (0 if night else 0x3f)
+                    assert z.mem[attr+column] == (active if mask&(1<<i) else blank)
+                for value,col,step,half,ink in [(packed&15,10,-1,6,0x45),(packed>>4,20,1,96,6)]:
+                    for j in range(8):
+                        x = col+step*j
+                        expected = 0x66 if value>=2*j+2 else half if value==2*j+1 else 0
+                        assert z.mem[attr+x] == (ink if night else 0x39)
+                        assert z.mem[bitmap+x+256] == expected
+
+        # Exercise every amplitude pair and both kinds of source.
+        image = z.labels['etracker.image']
+        for n in range(16):
+            z.until('saa_view.update')
+            packed = [(n+i)%16 | (((15-n+i)%16)<<4) for i in range(6)]
+            z.place(image,packed)
+            z.place(image+20,[0x15,0x26])
+            z.until('core.loop')
+            verify(packed,0x15,0x26)
+            if n in (0,15):
+                row = z.screen().splitlines()[9]
+                assert row[1]+row[29] == f'{n:X}{15-n:X}'
+        z.press(' ')
+        z.choose(2)
+        # Even with screen contention the decoder, writes and painting
+        # must finish before the next interrupt on a stock 128K.
+        for frame in range(5900):
+            z.until('saa.play')
+            t = z.r[25]
+            z.until('core.loop')
+            if z.val('core.finished'):
+                break
+            assert z.r[25]-t < 66500
+            if frame%97==0:
+                verify(z.mem[image:image+6],z.mem[image+20],z.mem[image+21])
+        assert z.val('core.finished')
+        verify(bytes(6),0,0)
+        z.press(' ')
+
+
 def etracker_groups():
     # Again begins with rests. No initial pitch should depend on ROM #0000.
     traces = []
@@ -843,7 +926,6 @@ def pcm_banks():
     assert z.val('core.state') == 1 and z.val('playlist.bank') == 0
     z.frame()
     z.disk[z.disk.index(b'MONO    WAV',0,2048)] = 1
-    z.disk[z.disk.index(b'SIDEWALKAD4',0,2048)] = 1
     z.choose(1)
     assert 'No matching files' in z.screen() and ' Hz' not in z.screen()
 
@@ -1368,8 +1450,8 @@ def dac():
 if __name__ == '__main__':
     for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
                   probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe,
-                  saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, etracker_groups,
-                  playlists, disk_tracks, track_names, pcm_banks, four_voices, multichannel_wav, mod_music, mod_files,
+                  saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, saa_meters, etracker_groups,
+                  playlists, disk_tracks, track_names, pcm_banks, standalone_mod, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):
         suite()

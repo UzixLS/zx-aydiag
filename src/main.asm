@@ -71,8 +71,8 @@ main:
     include "audio/generator/dac.asm"
     include "audio/generator/ula.asm"
     include "audio/pcm.asm"
-    include "audio/four.asm"
     include "platform/mod_io.asm"
+    include "devices/dac/mod_output.asm"
     include "audio/generator/sweep.asm"
     include "devices/registry.asm"
 end_code:
@@ -90,11 +90,7 @@ bp_song:
     incbin "res/music/entertainer.rtttl"
     db 0
 bp_end:
-    align 256
-dac_song:
-    incbin "res/music/sidewalk.ad4"
 music_end:
-    assert music_end-dac_song == #c00
     assert $ <= #10000
     assert dual_song-single_song > 201
     assert {b single_song+100} > 0
@@ -111,7 +107,6 @@ footer equ saa_song-16
     export begin
     export bp_song
     export bp_end
-    export dac_song
     export saa_song
     export dual_song
     export disk_mode
@@ -119,7 +114,7 @@ footer equ saa_song-16
     savebin "music.bin",single_song,music_end-single_song
     ENDIF
 
-; TRD only. Keep the software MOD player in uncontended bank 6.
+; Both disk and standalone players run in uncontended bank 6.
     page 6
     org #c000
 mod_image:
@@ -130,4 +125,14 @@ mod_end:
     assert $ <= mod_player.samples
     IFNDEF TEST_DEVICE
     savebin "mod.bin",mod_image,mod_end-mod_image
+    ENDIF
+
+    page 4
+    org #c000
+embedded:
+    incbin "res/music/paso.mod"
+embedded_size equ $-embedded
+    assert embedded_size <= #4000
+    IFNDEF TEST_DEVICE
+    export embedded_size
     ENDIF

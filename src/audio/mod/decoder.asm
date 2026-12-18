@@ -10,18 +10,18 @@ pad     byte
     assert mod_inst == 8
 
     module mod_player
-samples equ #d000
 gains equ #f700
 header equ gains                ; temporary, discarded before playback
 capacity equ 9728
-guard equ 8                     ; largest advance at period 113 / 4 kHz
-    assert samples+capacity+31*guard <= gains
-title: block 20
-orders: block 128
-instruments:
-    mod_inst silence,-(silence+guard),silence,high gains,0
-    block 31*mod_inst
-silence: block guard,0
+guard equ 32                    ; at most 4 input bytes x 8 frames
+samples equ gains-capacity-31*2*guard
+; The inactive second PSG context is shared with mod_io.scratch.
+instruments equ mod_io.scratch+256
+orders equ instruments+32*mod_inst
+title equ orders+128
+    assert title+20 <= main
+silent_slot: mod_inst silence,-(silence+guard),silence,high gains,0
+silence: block 2*guard,0
 length: db 0
 source: dw 0
 target: dw 0
@@ -34,6 +34,10 @@ notes: block 16
 state_end:
 
 init:
+    ld hl,silent_slot
+    ld de,instruments
+    ld bc,mod_inst
+    ldir
     ld hl,0
     ld de,header
     ld bc,1084
@@ -143,8 +147,9 @@ error:
     ret
 
 ; Convert big-endian word lengths to checked byte ranges. Append a
-; private loop of eight zero bytes to each one-shot for constant-time
-; playback past its end. No address arithmetic can wrap into code.
+; 32-byte silent loop to one-shots. Extend short loops by whole cycles
+; until a single wrap always suffices for eight frames. Duplicate the
+; first 32 loop bytes past the limit for staggered wrap checks.
 instrument:
     ld h,(ix) : ld l,(ix+1)
     add hl,hl
@@ -198,7 +203,7 @@ instrument:
     or a
     jr nz,.long
     ld a,l
-    cp guard
+    cp 8
     jp c,error
 .long:
     ld d,(ix+4) : ld e,(ix+5)
@@ -225,23 +230,52 @@ instrument:
     ld hl,(target)
     add hl,de
 .limit:
-    ex de,hl
-    ld hl,0
-    or a
-    sbc hl,de
-    ld (iy+mod_inst.limit),l
+    ld (iy+mod_inst.limit),l    ; absolute end until padding is complete
     ld (iy+mod_inst.limit+1),h
     ld hl,(source)
     ld de,(target)
     call mod_io.copy
     ld (source),hl
-    ld b,guard
+    ld b,2*guard
     xor a
 .clear:
     ld (de),a
     inc de
     djnz .clear
     ld (target),de
+    ld l,(iy+mod_inst.repeat)
+    ld h,(iy+mod_inst.repeat+1)
+    ld e,(iy+mod_inst.limit)
+    ld d,(iy+mod_inst.limit+1)
+    push hl
+    push de
+    ex de,hl
+    or a
+    sbc hl,de                   ; loop length
+    ld bc,guard
+    ld a,h
+    or a
+    jr nz,.tail
+    ld a,l
+    cp guard
+    jr nc,.tail
+.extend:
+    add a,l
+    cp guard
+    jr c,.extend
+    sub l
+    add a,guard                 ; extra cycles plus one guard
+    ld c,a
+.tail:
+    pop de
+    pop hl
+    ldir                        ; overlap intentionally repeats the loop
+    ld hl,guard
+    or a
+    sbc hl,de                   ; negative exclusive end for MOD_WRAP
+    ld (iy+mod_inst.limit),l
+    ld (iy+mod_inst.limit+1),h
+    or a
     ret
 
 ; Signed PCM at 9 gain levels, nearest multiple of 8 out of 64.
@@ -313,13 +347,12 @@ load_row:
     ld a,(speed)
     ld b,a
     ld hl,0
-    ld de,80                    ; 4 kHz, 125 BPM = 80 samples/tick
+    ld de,20                    ; 160 samples/tick in groups of eight
 .duration:
     add hl,de
     djnz .duration
     ld (mod_mixer.remaining),hl
-    or a
-    ret
+    jp mod_mixer.prepare
 
 event:
     ld a,(ix)
