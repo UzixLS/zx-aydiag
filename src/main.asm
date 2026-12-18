@@ -10,14 +10,14 @@ begin:
     module pt1
     include "audio/pt3/decoder.asm"
     endmodule
-    module pt2
-    include "audio/pt3/decoder.asm"
-    endmodule
     include "platform/input.asm"
     include "platform/system.asm"
     include "ui/themes/palette.asm"
     include "ui/draw.asm"
     include "ui/fields.asm"
+    include "ui/menu.asm"
+    include "audio/rtttl.asm"
+    include "audio/etracker/decoder.asm"
     include "audio/generator/waves.asm"
     include "platform/disk.asm"
     include "audio/generator/tables.asm"
@@ -27,7 +27,10 @@ begin:
     org #8000
 vectors:
     block 257,low irq
-frames: db 0
+    module core
+entries: block max_entries*2,0
+    endmodule
+    assert $ <= #8181
     org #8181
 irq:
     push af
@@ -37,6 +40,15 @@ irq:
     pop af
     ei
     reti
+
+frames: db 0
+    ; Channel and table RAM of the second PT3 decoder is scratch space
+    ; for DDS when PT3 playback is inactive. Keep it page aligned in RAM 2.
+    assert $ <= #819c
+    org #819c
+    module pt2
+    include "audio/pt3/decoder.asm"
+    endmodule
 
 main:
     di
@@ -54,16 +66,13 @@ main:
 
     include "platform/timing.asm"
     include "ui/art.asm"
-    include "ui/menu.asm"
     include "core/app.asm"
     include "audio/generator/panel.asm"
     include "audio/generator/engine.asm"
     include "audio/generator/dac.asm"
     include "audio/generator/ula.asm"
-    include "audio/rtttl.asm"
     include "audio/pcm.asm"
     include "audio/generator/sweep.asm"
-    include "audio/etracker/decoder.asm"
     include "devices/registry.asm"
 end_code:
     display "High RAM end ",$

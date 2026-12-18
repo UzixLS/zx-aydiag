@@ -1,9 +1,11 @@
 ; Cycle-counted software oscillator. The hot path and all its data
 ; live in bank 2. A profile installs up to four OUT slots before playback.
     module synth
-    align 256
-wave: block 256,0
-levels: block 256,0
+; Exclusive test ownership. PT3 INIT recreates these buffers on every start.
+wave equ pt2.VAR0START
+levels equ wave+256
+    assert low wave == 0 && wave >= #8000
+    assert levels+256 <= pt2.VARSEND
 frequency: dw 1000
 duty: dw 50
 phase: dw 1

@@ -18,8 +18,6 @@ on_done:     dw 0              ; optional navigation after one pass
 one_row:     db 0
 count:       db 0
 split:       db 0
-max_entries equ 64
-entries:     block max_entries*2,0
 
 start:
     call menu_ui.show

@@ -8,6 +8,10 @@ INPUT_KEY_BACK  equ 32
 INPUT_REPEAT_FIRST equ 11
 INPUT_REPEAT equ 2
 
+    module core
+max_entries equ 64
+    endmodule
+
     STRUCT device_t
 name    word
 tests   word
