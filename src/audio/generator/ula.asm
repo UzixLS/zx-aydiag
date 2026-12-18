@@ -5,6 +5,7 @@ tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,sequence,advance,show,stop
     test_t generator.song,rtttl.init,rtttl.step,rtttl.draw,stop
+    test_t response.name,response.start_ula,response.step,response.draw,stop
     dw 0
 options:
     option_t core.repeat_name,core.repeat,2,core.boolean

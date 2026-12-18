@@ -4,6 +4,7 @@ tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,channels,next,show,stop
     test_t generator.song,song,play,music_screen,stop
+    test_t response.name,response.start_saa,response.step,response.draw,stop
     dw 0
 channel: dw 0
 pitch: dw 227

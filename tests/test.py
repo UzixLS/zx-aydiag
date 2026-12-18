@@ -157,8 +157,8 @@ def registers():
     for n,fault in [(1,None),(2,'missing')]:
         z = Spectrum(n,fault)
         z.choose(0)
-        z.choose(12)
-        z.choose(12)
+        z.choose(13)
+        z.choose(13)
         z.choose(0)
         finish(z)
         assert z.val('check.errors',2) > 0
@@ -173,7 +173,7 @@ def registers():
         assert z.val('check.passes',2) == 1
     z = Spectrum(2,'stuck')
     z.choose(0)
-    z.choose(14)
+    z.choose(15)
     z.choose(2)
     finish(z)
     n = z.val('check.errors',2)
@@ -206,7 +206,7 @@ def bus():
     for op, errors, retry in [('read',1,32), ('write',2,0)]:
         z = Spectrum()
         z.choose(0)
-        z.choose(14)
+        z.choose(15)
         z.choose(11)
         count = 0
 
@@ -312,7 +312,7 @@ def listening():
             z = Spectrum()
             z.choose(0)
             if wiring:
-                z.choose(13)
+                z.choose(14)
             z.choose(kind)
             seen = []
             levels = set()
@@ -428,6 +428,61 @@ def playlists():
     z.press(' ')
 
 
+def response():
+    import sys
+    import wave
+    sys.path.insert(0, 'tools')
+    import numpy as np
+    from response import CENTRES, measure, export
+
+    for device, test, total in [(0,12,28),(1,3,23),(2,3,23),(3,2,23),(4,3,24)]:
+        z = Spectrum()
+        z.choose(device)
+        z.choose(test)
+        z.press('!')
+        assert z.val('response.hold')
+        z.press('P')
+        assert z.val('response.nominal',2) == 40
+        z.press('O')
+        z.press('!')
+        seen = []
+        regs = {}
+        while not z.val('core.finished') and len(seen) <= 1500:
+            f = z.val('response.actual',2)
+            seen.append(z.val('response.nominal',2))
+            if device == 0:
+                period = z.psg[0][0]+256*z.psg[0][1]
+                assert abs(1773450/(16*period)-f) <= .51
+            elif device == 4:
+                regs.update((a[2],b[2]) for a,b in zip(z.out, z.out[1:])
+                            if a[1] == 511)
+                assert abs(15625*2**(regs[16]&7)/(511-regs[8])-f) <= .51
+            z.out.clear()
+            z.frame()
+        assert list(dict.fromkeys(seen)) == list(CENTRES[:total])
+        assert z.val('core.finished') and not z.val('synth.running')
+        silent(z)
+    # End-to-end test of the external analyzer. Known -6.02 dB shelf,
+    # stereo gain difference, a third harmonic and an unknown recording offset.
+    rate = 24000
+    t = np.arange(round(rate*1.025))/rate
+    pieces = [np.zeros(rate//2)]
+    for hz in CENTRES[:23]:
+        pieces.append((.4 if hz<=1000 else .2)*np.sin(2*np.pi*hz*t)+.06*np.sin(6*np.pi*hz*t))
+    x = np.concatenate(pieces)
+    path = BUILD/'response.wav'
+    with wave.open(str(path), 'wb') as stream:
+        stream.setparams((2,2,rate,0,'NONE',''))
+        stream.writeframes((np.column_stack((x, x*.5))*32767).astype('<i2').tobytes())
+    result = measure(path,'dac')
+    for f, measured, levels, relative, clip in result:
+        assert abs(f-measured)<.2 and abs(levels[0]-levels[1]-6.02)<.05
+        assert np.allclose(relative, 0 if f<=1000 else -6.02, atol=.1)
+        assert not any(clip)
+    export(path, result)
+    assert path.with_suffix('.svg').is_file()
+
+
 def cadence(trace, cycles=250):
     assert len(trace) >= 250
     assert {b[0]-a[0] for a,b in zip(trace,trace[1:])} == {cycles}
@@ -527,6 +582,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,response,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)

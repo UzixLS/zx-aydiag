@@ -13,6 +13,7 @@ tests:
     test_t song,music.init,music.step,music.draw,ay.silence
     test_t bus.title,bus.init,bus.step,bus.draw,ay.silence
     test_t bus.stress,bus.init,bus.step,bus.draw,ay.silence
+    test_t response.name,response.start_ay,response.step,response.draw,ay.silence
     dw 0
 options:
     option_t device,ay.mode,3,modes

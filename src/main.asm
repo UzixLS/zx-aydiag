@@ -20,6 +20,7 @@ begin:
     include "ui/fields.asm"
     include "audio/generator/waves.asm"
     include "platform/disk.asm"
+    include "audio/generator/tables.asm"
     display "Low RAM end ",$
     assert $ <= #8000
 
@@ -60,6 +61,7 @@ main:
     include "audio/generator/ula.asm"
     include "audio/rtttl.asm"
     include "audio/pcm.asm"
+    include "audio/generator/response.asm"
     include "audio/etracker/decoder.asm"
     include "devices/registry.asm"
 end_code:
