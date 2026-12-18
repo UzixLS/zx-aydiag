@@ -429,6 +429,32 @@ def playlists():
     z.press(' ')
 
 
+def disk_tracks():
+    import sys
+    sys.path.insert(0, 'tools')
+    from add_music import add_tracks
+    music = BUILD.parent/'res'/'music'
+    files = [music/f for f in ('lyraii8.pt3','lyra8mix.pt3','again.etc','mountain.rtttl','pulse.wav')]
+    disk, names = add_tracks((BUILD/'main.trd').read_bytes(), files)
+    assert names == ['AY2.C','TS2.C','SA2.C','BP2.C','CV2.C']
+    for i, (device, kind) in enumerate([(0,9),(0,9),(4,2),(2,2),(3,1)]):
+        z = Spectrum(1 if i==0 else 2)
+        z.mount(disk)
+        z.mem[z.labels['disk_mode']] = 1
+        # Damage the first track in isolation. Bad input must not reach playback.
+        p = disk.index(names[i][:2].encode()+b'1     C',0,2048)
+        start = (disk[p+15]*16+disk[p+14])*256
+        z.disk[start:start+220] = bytes(220)
+        z.choose(device)
+        z.choose(kind)
+        assert not z.val('playlist.valid') and 'Invalid file' in z.screen()
+        z.press('P')
+        assert z.val('playlist.valid') and names[i][:3] in z.screen()
+        assert bytes(z.mem[0xc000:0xc000+files[i].stat().st_size]) == files[i].read_bytes()
+        z.press(' ')
+        assert z.val('core.state') == 1
+
+
 def response():
     import sys
     import wave
@@ -482,6 +508,28 @@ def response():
         assert not any(clip)
     export(path, result)
     assert path.with_suffix('.svg').is_file()
+
+    # Build a WAV from emulated OUT timestamps, holding each DAC code
+    # until the next sample. Recover all points, including the expected
+    # high-frequency attenuation of a zero-order hold.
+    z = Spectrum()
+    z.choose(3)
+    z.out.clear()
+    z.choose(2)
+    finish(z)
+    ports = np.array([(t,v) for t,p,v in z.out if p==0xfffb])
+    times = (ports[:,0]-ports[0,0])/3546900
+    idx = np.searchsorted(times, np.arange(0,times[-1],1/rate), side='right')-1
+    data = (ports[idx,1]-128)*256
+    path = BUILD/'z80-dac.wav'
+    with wave.open(str(path),'wb') as stream:
+        stream.setparams((1,2,rate,0,'NONE',''))
+        stream.writeframes(data.astype('<i2').tobytes())
+    result = measure(path,'dac')
+    for f,measured,levels,relative,clip in result:
+        expected = 20*np.log10(np.sinc(f/14188)/np.sinc(1000/14188))
+        assert abs(f-measured)<.21 and abs(relative[0]-expected)<.08
+    export(path,result)
 
 
 def cadence(trace, cycles=250):
@@ -583,6 +631,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,response,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,playlists,disk_tracks,response,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)
