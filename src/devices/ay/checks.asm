@@ -98,7 +98,8 @@ step:
     ld d,0
     ld a,#ff
     ld (mask),a
-    call banks
+    ld hl,banks
+    call ay.preserve_pair
     jp next_phase
 .register:
     ld a,(ay.active)

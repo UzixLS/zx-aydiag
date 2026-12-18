@@ -130,6 +130,9 @@ progress:
     ld a,(core.finished)
     or a
     ret z
+    ld a,(core.kind)
+    cp 1
+    call z,signature
     ld a,(core.repeat)
     or a
     ret nz
@@ -174,6 +177,9 @@ passes:
     ATXY 13,9
     jp ui.decimal
 failure:
+    ld a,(core.kind)
+    cp 1
+    call z,erase
     INK theme.current.error
     TEXT 15,2,"FIRST ERROR"
     INK theme.current.text
@@ -241,11 +247,64 @@ row:
     inc ix
     djnz .loop
     ret
-families: dw absent,gi,ym,unknown
+; Configuration shows raw evidence for both selectors. The second byte
+; in each R1 pair follows a change of address.
+signature:
+    INK theme.current.title
+    TEXT 18,2,"  RA R1=1F R1=FF #15 Hint"
+    ld ix,model.first
+    ATXY 19,2
+    ld a,'1'
+    call sample
+    ld ix,model.second
+    ATXY 20,2
+    ld a,'2'
+sample:
+    INK theme.current.value
+    call ui.char
+    inc l
+    ld a,(ix+model.sample_t.family)
+    or a
+    jr z,.none
+    cp 3
+    jr z,.none
+    ld a,(ix+model.sample_t.level)
+    call ui.hex
+    inc l
+    ld a,(ix+model.sample_t.coarse)
+    call ui.hex
+    ld a,'/'
+    call ui.char
+    ld a,(ix+model.sample_t.coarse+1)
+    call ui.hex
+    inc l
+    ld a,(ix+model.sample_t.ones)
+    call ui.hex
+    ld a,'/'
+    call ui.char
+    ld a,(ix+model.sample_t.ones+1)
+    call ui.hex
+    inc l
+    ld a,(ix+model.sample_t.outside)
+    call ui.hex
+    inc l
+    ld de,hints
+    ld a,(ix+model.sample_t.hint)
+    jp ui.choice
+.none:
+    call ui.literal
+    db "-- --/-- --/-- --         ",0
+    ret
+hints: dw blank,kc,avr
+blank: db "        ",0
+kc: db "KC89C72?",0
+avr: db "AVR-AY? ",0
+families: dw absent,gi,ym,unknown,enhanced
 absent: db "-        ",0
 gi: db "AY-3-891x",0
 ym: db "YM2149   ",0
 unknown: db "UNKNOWN  ",0
+enhanced: db "AY8930   ",0
 hardware: dw none,first,second,both,single
 none: db "NO READBACK     ",0
 first: db "PSG 1 ONLY      ",0

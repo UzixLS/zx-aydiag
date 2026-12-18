@@ -33,6 +33,14 @@ get:
     in a,(c)
     pop bc
     ret
+; Some PSGs mask unused bits only after the address latch changes.
+immediate:
+    call raw
+    push bc
+    ld bc,#fffd
+    in a,(c)
+    pop bc
+    ret
 ; D=register, A=value. Port directions are private to each PSG.
 put:
     push af
@@ -227,12 +235,29 @@ aliases:
     jr nz,.save
     ld d,2
 .save:
+    ld hl,cross_writes
+; Run HL with PSG 1 selected. Preserve register D on both chips even
+; when the callback changes the selected chip. The callback preserves D.
+preserve_pair:
+    ld a,1
+    call select
     call get
     push af
     xor a
     call select
     call get
     push af
+    call core.invoke
+    xor a
+    call select
+    pop af
+    call raw
+    ld a,1
+    call select
+    pop af
+    jp raw
+
+cross_writes:
     ld a,#55
     call raw
     ld a,1
@@ -249,21 +274,13 @@ aliases:
     call select
     call get
     cp #33
-    jr nz,.restore
+    ret nz
     ld a,b
     cp #aa
-    jr nz,.restore
+    ret nz
     ld a,1
     ld (shared),a
-.restore:
-    xor a
-    call select
-    pop af
-    call raw
-    ld a,1
-    call select
-    pop af
-    jp raw
+    ret
 
 first:
     ld a,(active)

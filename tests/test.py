@@ -5,7 +5,7 @@ from editors import saa_editor, dac_editor, ula_editor
 from dac_music import four_voices, multichannel_wav
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
-from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable
+from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
 from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
 
@@ -1317,7 +1317,7 @@ def dac():
 
 if __name__ == '__main__':
     for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
-                  probe_faults, mixer_guard, selector_scope, repeat_unavailable,
+                  probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe,
                   saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, etracker_groups,
                   playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
                   sweep_controls, response, response_validation, rtttl_pitch, menu_ports, device_selection, ula,

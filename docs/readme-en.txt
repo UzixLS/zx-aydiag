@@ -31,6 +31,11 @@ Auto test
 Configuration
   Detects PSGs, shared banks and likely
   AY/YM family by register readback.
+  R1 shows direct / reselected reads.
+  Hints are tentative. FF may be an open
+  bus. AY8930 probe / RESET ONCE clears
+  chip registers during the bank test.
+  Disconnect peripherals first.
 Register test
   Writes patterns to R0-RD and checks
   each implemented bit by reading it back.

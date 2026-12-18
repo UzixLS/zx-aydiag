@@ -17,6 +17,7 @@ options:
     option_t core.device_name,ay.mode,3,modes
     option_t stereo,ay.stereo,2,layouts
     option_t core.repeat_name,core.repeat,2,core.boolean
+    option_t extra,model.arm,2,probes
     dw 0
 auto: db "Auto test",0
 config: db "Configuration",0
@@ -32,6 +33,9 @@ layouts: dw abc,acb
 abc: db "ABC",0
 acb: db "ACB",0
 compare: db "Channel comparison",0
+extra: db "AY8930 probe",0
+probes: dw core.off,reset
+reset: db "RESET ONCE",0
 menu_ports:
     ld de,psg_ports
     jp ui.print
