@@ -16,6 +16,19 @@ PORTS = {
 }
 
 
+def wav_disk():
+    """Test legacy AD4/WAV playlists without bundling PCM in the release."""
+    path = BUILD/'mono.wav'
+    with wave.open(str(path), 'wb') as out:
+        out.setparams((1,1,8000,0,'NONE',''))
+        out.writeframes(bytes((i*71) & 255 for i in range(32724)))
+    disk, names = add_tracks((BUILD/'main.trd').read_bytes(), [path])
+    assert names == ['CV1.C']
+    for name in (b'MD1     C', b'MD2     C'):
+        disk[disk.index(name,0,2048)] = 1
+    return disk
+
+
 def start(profile, disk=None, period=70908):
     z = Spectrum(period=period)
     if disk is not None:
@@ -57,7 +70,7 @@ def render(profile, disk, rows=256):
 
 
 def four_voices():
-    image = (BUILD/'main.trd').read_bytes()
+    image = wav_disk()
     score = sidewalk.build()
     assert score == Path('res/music/sidewalk.ad4').read_bytes()
     assert score == (BUILD/'music.bin').read_bytes()[-3072:]
@@ -157,8 +170,8 @@ def four_voices():
 
 
 def multichannel_wav():
-    image = (BUILD/'main.trd').read_bytes()
-    data = bytes((i*13 + i//4) & 255 for i in range(65236))
+    image = wav_disk()
+    data = bytes((i*13 + i//4) & 255 for i in range(32724))
     for hz in (4000,8000):
         tracks = []
         for n in (2,4):
@@ -185,7 +198,7 @@ def multichannel_wav():
             assert all(p==ports[j%n] for j,(_,p,_) in enumerate(samples))
             stamps = [t for t,_,_ in samples[:-n:n]]
             nominal = (443 if n==2 else 450) if hz==8000 else (891 if n==2 else 882)
-            assert sum(np.diff(stamps)!=nominal) == 3  # three bank crossings
+            assert sum(np.diff(stamps)!=nominal) == 1
             z.press('P')
             assert 'Sidewalk' in z.screen() and z.val('playlist.valid')
             z.press(' ')

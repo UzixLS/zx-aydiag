@@ -2,7 +2,8 @@
 import sys
 from machine import BUILD, Root, Spectrum, saa_writes
 from editors import saa_editor, dac_editor, ula_editor
-from dac_music import four_voices, multichannel_wav
+from dac_music import four_voices, multichannel_wav, wav_disk
+from mod_music import mod_music, mod_files
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
 from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
@@ -93,6 +94,14 @@ def boot():
     z.mount(disk)
     z.until('core.loop')
     assert z.screen() == ref.screen() and z.val('disk_mode') == 1
+    player = (BUILD/'mod.bin').read_bytes()
+    assert bytes(z.mem.banks[6][:len(player)]) == player
+    z.dac_menu(0)
+    z.choose(1)
+    z.frame()
+    assert 'pleasure_to_paso' in z.screen() and z.val('mod_player.row') == 1
+    z.press(' ')
+    z.press(' ')
     slot = disk[0x8e4]*16
     for i, chips, tag, title in [(1024, 1, b'AY', 'LyraII8 (1991)'), (1040, 2, b'TS', 'LYRA II part 8')]:
         z.chips = chips
@@ -678,7 +687,7 @@ def etracker_groups():
 def playlists():
     for device, test, prefix in [(Root.ULA,2,b'BP'),(Root.DAC,1,b'CV'),(Root.SAA,2,b'SA')]:
         z = Spectrum()
-        z.mount((BUILD/'main.trd').read_bytes())
+        z.mount(wav_disk())
         z.mem[z.labels['disk_mode']] = 1
         z.choose(device)
         first = z.disk.index(prefix+b'1     C',0,2048)
@@ -691,11 +700,11 @@ def playlists():
         if device == Root.DAC:
             z.frame()
             samples = [e for e in z.out if e[1]==0xfffb]
-            assert bytes(v for _,_,v in samples[1:-1]) == (BUILD.parent/'res/music/pulse.wav').read_bytes()[44:]
+            assert bytes(v for _,_,v in samples[1:-1]) == (BUILD/'mono.wav').read_bytes()[44:]
             delta = [b[0]-a[0] for a,b in zip(samples[1:-2],samples[2:-1])]
-            assert delta.count(442)==len(delta)-3 and max(delta)<650
+            assert delta.count(442)==len(delta)-1 and max(delta)<650
             assert samples[-1][2] == 128
-            assert [v for _,p,v in z.out if p==0x7ffd] == [20,22,17,16]*2
+            assert [v for _,p,v in z.out if p==0x7ffd] == [20,16]*2
             assert z.val('core.finished')
         z.press('P')
         assert prefix.decode()+'TEST' in z.screen()
@@ -730,8 +739,9 @@ def disk_tracks():
     sys.path.insert(0, 'tools')
     from add_music import add_tracks
     music = BUILD.parent/'res'/'music'
-    files = [music/f for f in ('lyraii8.pt3','lyra8mix.pt3','again.etc','mountain.rtttl','pulse.wav')]
-    disk, names = add_tracks((BUILD/'main.trd').read_bytes(), files)
+    files = [music/f for f in ('lyraii8.pt3','lyra8mix.pt3','again.etc','mountain.rtttl')]
+    files.append(BUILD/'mono.wav')
+    disk, names = add_tracks(wav_disk(), files)
     assert names == ['AY2.C','TS2.C','SA2.C','BP2.C','CV2.C']
     for i, (device, kind) in enumerate([(Root.AY,9),(Root.AY,9),(Root.SAA,2),(Root.ULA,2),(Root.DAC,1)]):
         z = Spectrum(1 if i==0 else 2)
@@ -756,11 +766,11 @@ def pcm_banks():
     class FailedRead(Spectrum):
         def write_port(self, r, port, value, offset):
             super().write_port(r, port, value, offset)
-            if port & 255 == 0x37 and self.val('playlist.bank') == 2:
+            if port & 255 == 0x37 and self.val('playlist.bank') == 1:
                 self.mem[0x5d0f] = 4
 
     z = FailedRead()
-    z.mount((BUILD/'main.trd').read_bytes())
+    z.mount(wav_disk())
     z.mem[z.labels['disk_mode']] = 1
     z.choose(Root.DAC)
     sp, err = z.r[12], z.mem[0x5c3d:0x5c3f]
@@ -768,12 +778,12 @@ def pcm_banks():
     assert 'Invalid file' in z.screen() and not z.val('playlist.valid')
     assert z.mem[0x5b5c] == 16 and z.val('playlist.bank') == 0
     assert z.r[12] == sp and z.r[27] == 2 and z.mem[0x5c3d:0x5c3f] == err
-    assert [v for _,p,v in z.out if p==0x7ffd][-3:] == [20,22,16]
+    assert [v for _,p,v in z.out if p==0x7ffd][-2:] == [20,16]
     z.press(" ")
     assert z.val('core.state') == 1
 
     z = Spectrum()
-    z.mount((BUILD/'main.trd').read_bytes())
+    z.mount(wav_disk())
     z.mem[z.labels['disk_mode']] = 1
     z.dac_menu(6)
     z.choose(0)
@@ -800,7 +810,7 @@ def pcm_banks():
     # A WAV from an external disk may not have passed through the importer.
     for hz in (11025,4000,8000):
         z = Spectrum()
-        z.mount((BUILD/'main.trd').read_bytes())
+        z.mount(wav_disk())
         z.mem[z.labels['disk_mode']] = 1
         i = z.disk.index(b'CV1     C',0,2048)
         start = (z.disk[i+15]*16+z.disk[i+14])*256
@@ -1319,7 +1329,7 @@ if __name__ == '__main__':
     for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
                   probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe,
                   saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, etracker_groups,
-                  playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
+                  playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):
         suite()

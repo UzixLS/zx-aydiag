@@ -224,6 +224,8 @@ filtered:
     jr z,.aligned
     inc a
 .aligned:
+    cp 129                      ; keep the MOD player in bank 6 intact
+    jp nc,exit_load
     cp (ix+13)
     jp nz,exit_load
     ld b,a
@@ -260,10 +262,9 @@ filtered:
     ld a,1
     ld (valid),a
     jp exit_load
-; Only DAC files can occupy more than one 16K window. Code and screen
-; banks (2,5) are never paged here. Prefer uncontended banks first.
+; File data occupies banks 0/4 only. Index 2 selects the MOD player.
 bank: db 0
-banks: db #10,#14,#16,#11
+banks: db #10,#14,#16
 home:
     ld a,(bank)
     or a

@@ -3,10 +3,15 @@
     module dac_music
 track: db 0,0,0             ; One position per output layout
 outputs_count: db 0
-kind: db 0                   ; WAV, AD4, RTTTL
+kind: db 0                   ; WAV, AD4, RTTTL, MOD
 ; Match the chosen WAV layout plus shared music and legacy mono tracks.
 filter:
     call playlist.matches
+    ret z
+    push de
+    ld de,"MD"
+    call playlist.matches
+    pop de
     ret z
     ld a,d
     cp 'S'
@@ -67,6 +72,10 @@ init:
     and #df
     cp 'M'
     jp nz,pcm.init
+    ld a,(playlist.name+1)
+    and #df
+    cp 'D'
+    jp z,mod_test.init
     ld hl,(playlist.size)
     ld de,#c00
     or a
@@ -119,6 +128,8 @@ step:
     ret nz
     jp core.finish
 .score:
+    cp 3
+    jp z,mod_test.step
     call four.step
     jp lamps
 
@@ -149,6 +160,11 @@ draw:
     jr z,.wav
     dec a
     jr z,.score
+    cp 2
+    jr nz,.rtttl
+    call mod_test.draw
+    jp .sides
+.rtttl:
     TEXT 6,2,"RTTTL / sine"
     ret
 .score:
@@ -212,4 +228,47 @@ lamps:
     dec c
     jr nz,.loop
     ret
+    endmodule
+
+; Keep track control resident. A stop may unmap the decoder at any point.
+    module mod_test
+init:
+    ld de,(playlist.size)
+    ld hl,1084+1024-1
+    or a
+    sbc hl,de
+    ret nc
+    call mod_io.working
+    call mod_player.init
+    jp c,playlist.home
+    ld a,3
+    ld (dac_music.kind),a
+    ld a,1
+    ld (playlist.valid),a
+    call mod_output.route
+    call dac.open
+    ld hl,mod_mixer.pump
+    ld (core.pump),hl
+    ret
+
+step:
+    ld hl,(mod_mixer.remaining)
+    ld a,h : or l
+    ret nz
+    call mod_player.step
+    jr c,.bad
+    jp nz,mod_view.lamps
+    jp core.finish
+.bad:
+    xor a
+    ld (playlist.valid),a
+    jp core.unavailable
+
+draw:
+    ld a,(core.finished)
+    or a
+    jp z,mod_view.draw
+    call mod_io.working
+    call mod_view.draw
+    jp playlist.home
     endmodule

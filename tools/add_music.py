@@ -4,9 +4,41 @@ from pathlib import Path
 import struct
 
 
+def check_mod(data):
+    """Subset mixed by the Spectrum CPU. Never rewrite the source module."""
+    if data[1080:1084] not in (b'M.K.', b'M!K!', b'4CHN') or not 1 <= data[950] <= 128:
+        raise ValueError('Expected a 4-channel MOD with 31 sample slots')
+    patterns = max(data[952:1080]) + 1
+    pcm = 1084 + 1024*patterns
+    total = 0
+    for i in range(31):
+        size, tune, volume, start, loop = struct.unpack_from('>HBBHH', data, 42+30*i)
+        if not size:
+            continue
+        if tune or volume > 64:
+            raise ValueError(f'MOD sample {i+1} needs finetune 0 and volume 0..64')
+        if loop > 1 and (loop < 4 or start+loop > size):
+            raise ValueError(f'MOD sample {i+1} needs a valid loop of at least 8 bytes')
+        total += 2*size
+    if not 0 < total <= 9728 or pcm+total != len(data):
+        raise ValueError('MOD size mismatch or sample data outside 1..9728 bytes')
+    for p in set(data[952:952+data[950]]):
+        for i in range(256):
+            offset = 1084 + 1024*p + 4*i
+            a, b, c, param = data[offset:offset+4]
+            period = (a & 15)*256+b
+            effect = c & 15
+            where = f'MOD pattern {p}, row {i//4}, channel {i%4+1}'
+            if a & 0xe0 or (period and not 113 <= period <= 856):
+                raise ValueError(f'{where} has an invalid instrument or period')
+            if not ((effect in (0, 13) and param == 0) or effect == 11
+                    or (effect == 12 and param <= 64) or (effect == 15 and 1 <= param <= 31)):
+                raise ValueError(f'{where} uses unsupported effect {effect:X}{param:02X}')
+
+
 def classify(path, data):
     extension = path.suffix.lower()
-    maximum = 255*256 if extension == '.wav' else 16384
+    maximum = 32768 if extension in ('.wav', '.mod') else 16384
     if not 0 < len(data) <= maximum:
         raise ValueError(f'{path} must contain 1..{maximum} bytes')
     if extension in ('.pt3', '.02ts', '.ts') and len(data) > 201:
@@ -22,6 +54,9 @@ def classify(path, data):
     elif extension in ('.rtttl', '.rttl', '.txt') and len(data) < 16384:
         if data.isascii() and data.count(b':') == 2:
             return 'BP'
+    elif extension == '.mod':
+        check_mod(data)
+        return 'MD'
     elif extension == '.ad4' and len(data) == 3072 and data[192:196] == b'AD4\x01':
         return 'MX'
     elif extension == '.wav':

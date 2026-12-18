@@ -81,7 +81,10 @@ Covox / SounDrive
 Signal generator  Select waveform and
   channels. Scan plays one at a time.
   DC holds a code. BIT WALK tests bits.
-Music test        WAV or four parts.
+Music test        MOD, Sidewalk or WAV.
+  In Paso, Ch 2 joins on the second row.
+  MOD voices 1+4 left, 2+3 right.
+  Mono mixes all four. O/P changes song.
   Stereo A left, B right. SounDrive
   A/B left, C/D right.
 Register editor   Set each DAC code.

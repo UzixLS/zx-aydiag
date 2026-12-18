@@ -1,5 +1,6 @@
 """Exercise the actual ZX port protocol with a delayed GS command latch."""
 from machine import BUILD, Spectrum
+from dac_music import wav_disk
 
 
 COMMAND, DATA = 0xffbb, 0xffb3
@@ -49,10 +50,10 @@ class GeneralSound(Spectrum):
 
 
 def gs_covox():
-    for mode in ('generator','sweep','editor','tone','wav'):
+    for mode in ('generator','sweep','editor','tone','wav','mod'):
         z = GeneralSound()
-        if mode == 'wav':
-            z.mount((BUILD/'main.trd').read_bytes())
+        if mode in ('wav','mod'):
+            z.mount(wav_disk() if mode == 'wav' else (BUILD/'main.trd').read_bytes())
             z.mem[z.labels['disk_mode']] = 1
         z.dac_menu(2)
         assert 'B3 (cmd BB)' in z.screen() and not z.commands
@@ -75,7 +76,7 @@ def gs_covox():
         else:
             z.choose(1)
             assert z.val('playlist.valid')
-            for _ in range(60):
+            for _ in range(384):  # Paso has six orders of 64 rows
                 if z.val('core.finished'):
                     break
                 z.frame()

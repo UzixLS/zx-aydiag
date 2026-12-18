@@ -186,7 +186,7 @@ next:
     add a,e
     ld e,a
 .divide:
-    call divide
+    call math.divide
     ld a,h
     or l
     jr nz,.nonzero
@@ -261,31 +261,6 @@ multiply:
     pop bc
     ret
 
-; Round unsigned HL:BC / DE to nearest. Quotient fits in 16 bits.
-divide:
-    ld a,16
-.bit:
-    sla c : rl b
-    adc hl,hl
-    or a
-    sbc hl,de
-    jr nc,.one
-    add hl,de
-    jr .next
-.one:
-    inc c
-.next:
-    dec a
-    jr nz,.bit
-    add hl,hl
-    or a
-    sbc hl,de
-    jr c,.done
-    inc bc
-.done:
-    ld h,b : ld l,c
-    ret
-
 apply:
     call core.refresh
     ld a,(dwell)
@@ -308,7 +283,7 @@ dds:
     ld a,(dwell)
     call multiply
     ld de,50
-    call divide
+    call math.divide
 .save:
     ld (synth.duration),hl
     jp synth.start

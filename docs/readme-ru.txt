@@ -81,7 +81,10 @@ Covox / SounDrive
 Signal generator  Выбор формы и каналов.
   Scan обходит каналы по одному. DC даёт
   постоянный код, BIT WALK - бегущую 1.
-Music test        WAV или четыре партии.
+Music test        MOD, Sidewalk или WAV.
+  В Paso канал 2 вступает со строки 2.
+  MOD 1 и 4 слева, 2 и 3 справа.
+  В моно слышны все. O/P меняет трек.
   Стерео A слева, B справа. У SounDrive
   A/B слева, C/D справа.
 Register editor   Задаёт код каждого ЦАП.

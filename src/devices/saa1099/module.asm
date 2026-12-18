@@ -274,7 +274,7 @@ saa_tone:
     push af
     push hl
     push bc
-    call sweep.divide
+    call math.divide
     ld a,h
     or a
     jr nz,.ready
@@ -294,7 +294,7 @@ saa_tone:
     pop bc
     pop hl
     push de
-    call sweep.divide
+    call math.divide
     ld (sweep.actual),hl
     pop de
     pop af

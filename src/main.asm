@@ -64,12 +64,14 @@ main:
     include "platform/timing.asm"
     include "ui/art.asm"
     include "core/app.asm"
+    include "core/math.asm"
     include "ui/register_view.asm"
     include "audio/generator/engine.asm"
     include "audio/generator/dac.asm"
     include "audio/generator/ula.asm"
     include "audio/pcm.asm"
     include "audio/four.asm"
+    include "platform/mod_io.asm"
     include "audio/generator/sweep.asm"
     include "devices/registry.asm"
 end_code:
@@ -114,4 +116,17 @@ footer equ saa_song-16
     export disk_mode
     savebin "main.bin",begin,end_code-begin
     savebin "music.bin",single_song,music_end-single_song
+    ENDIF
+
+; TRD only. Keep the software MOD player in uncontended bank 6.
+    page 6
+    org #c000
+mod_image:
+    include "audio/mod/decoder.asm"
+    include "audio/mod/mixer.asm"
+    include "devices/dac/mod.asm"
+mod_end:
+    assert $ <= mod_player.samples
+    IFNDEF TEST_DEVICE
+    savebin "mod.bin",mod_image,mod_end-mod_image
     ENDIF

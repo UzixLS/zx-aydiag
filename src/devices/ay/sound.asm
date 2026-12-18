@@ -195,7 +195,7 @@ channel_masks: db 1,2,4
 ay_div:
     ld hl,1
     ld bc,110841-65536
-    jp sweep.divide
+    jp math.divide
 
 
     endmodule
