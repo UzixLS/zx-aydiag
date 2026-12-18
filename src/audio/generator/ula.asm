@@ -1,14 +1,5 @@
     module ula
-bit_mask: db 0
 position: db 0
-tests:
-    test_t generator.name,init,step,draw,stop
-    test_t generator.sound,sequence,advance,show,stop
-    test_t generator.song,rtttl.init,rtttl.step,rtttl.draw,stop
-    dw 0
-options:
-    option_t core.repeat_name,core.repeat,2,core.boolean
-    dw 0
 params:
     field_t generator.freq,synth.frequency,5000,0
     field_t generator.duty,synth.duty,99,0
@@ -33,7 +24,7 @@ square:
     call synth.width
     ld a,(theme.current.border)
     ld e,a
-    ld a,(bit_mask)
+    call mask
     or e
     ld d,a
     jp waves.square
@@ -60,16 +51,6 @@ stop:
     call synth.stop
     ld a,(theme.current.border)
     out (#fe),a
-    ret
-title:
-    INK theme.current.title
-    ld a,(bit_mask)
-    cp #10
-    jr z,.beeper
-    TEXT 3,2,"Tape Out    #FE.3"
-    ret
-.beeper:
-    TEXT 3,2,"Beeper      #FE.4"
     ret
 draw:
     ld a,(fields.previous)

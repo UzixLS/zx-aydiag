@@ -5,6 +5,9 @@ tests:
     test_t generator.sound,channels,next,show,stop
     test_t generator.song,song,play,music_screen,stop
     dw 0
+options:
+    option_t core.repeat_name,core.repeat,2,core.boolean
+    dw 0
 channel: dw 0
 pitch: dw 227
 octave: dw 3

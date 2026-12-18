@@ -3,7 +3,7 @@ import sys
 import wave
 from pathlib import Path
 
-from machine import BUILD, Spectrum
+from machine import BUILD, Root, Spectrum
 import numpy as np
 
 sys.path.insert(0, str(Path('tools').resolve()))
@@ -21,7 +21,7 @@ def start(profile, disk=None, period=70908):
     if disk is not None:
         z.mount(disk)
         z.mem[z.labels['disk_mode']] = 1
-    z.choose(3)
+    z.choose(Root.DAC)
     # Choose the profile in the device menu without opening the generator.
     for _ in range(profile):
         z.choose(2)

@@ -6,7 +6,7 @@ channels: dw 0                ; binary output mask minus one
 scan: dw 0
 current: db 0
 params:
-    field_t profile_label,0,0,0
+    field_t core.device_name,0,0,0
     field_t waveform,waves.shape,6,shapes
     field_t generator.freq,synth.frequency,5000,0
     field_t amp,waves.amplitude,100,0
@@ -17,7 +17,6 @@ channel_field:
     field_t scan_name,scan,1,core.boolean
     field_t fields.step_name,fields.step_size,3,fields.steps
     field_t sweep.label,sweep.zero,0,sweep.setup_choice
-profile_label: db "Profile",0
 waveform: db "Waveform",0
 amp: db "Amplitude  %",0
 bias: db "Offset / DC",0

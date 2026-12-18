@@ -6,7 +6,7 @@ tests:
     test_t generator.song,dac_music.init,dac_music.step,dac_music.draw,dac_music.stop
     dw 0
 options:
-    option_t dac.profile_label,profile,8,profiles
+    option_t core.device_name,profile,8,profiles
     option_t core.repeat_name,core.repeat,2,core.boolean
     dw 0
 profile: dw 0

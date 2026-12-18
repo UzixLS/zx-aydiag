@@ -15,6 +15,10 @@ KEYS = {k: (1 << row, 1 << bit)
 MASKS = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255]
 
 
+class Root:
+    AY, ULA, DAC, SAA, THEME, EXIT = range(6)
+
+
 class Spectrum:
     def __init__(self, chips=2, fault=None, binary='main', load=True, period=70908,
                  simulator=CSimulator):

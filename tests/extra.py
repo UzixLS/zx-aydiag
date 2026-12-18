@@ -1,14 +1,14 @@
 """Check both palettes and a longer run outside the held-key poll loop."""
-from machine import Spectrum
+from machine import Root, Spectrum
 
 
 def themes():
     for night, attr, border in ((False, 0x38, 7), (True, 7, 0)):
         z = Spectrum()
         if night:
-            z.choose(5)
+            z.choose(Root.THEME)
         z.out.clear()
-        for device, count in enumerate([12, 3, 3, 2, 3]):
+        for device, count in enumerate([12, 3, 2, 3]):
             z.choose(device)
             for test in range(count):
                 z.choose(test)
@@ -27,7 +27,7 @@ def timing():
             (71680,3584000,250), (141816,7000000,506), (283632,14000000,1002),
             (567264,28000000,1994)]):
         z = Spectrum(period=period)
-        z.choose(3)
+        z.choose(Root.DAC)
         z.choose(0)
         z.press('O')
         z.press('O')
@@ -46,7 +46,7 @@ def timing():
 
 def live_edit():
     z = Spectrum()
-    z.choose(3)
+    z.choose(Root.DAC)
     z.choose(0)
     z.press('!')
     z.out.clear()
@@ -65,7 +65,8 @@ def live_edit():
     assert {v for _,_,v in z.out[1:]} == {129}
     z.press(' ')
     z.press(' ')
-    z.choose(2)
+    z.choose(Root.ULA)
+    z.choose(3)  # Tape Out
     z.choose(0)
     z.press('A')
     for _ in range(25):
@@ -79,9 +80,11 @@ def live_edit():
 
 def contention():
     from skoolkit.ccmiosimulator import CCMIOSimulator
-    for device in (1, 2, 3):
+    for device, tape in ((Root.ULA, False), (Root.ULA, True), (Root.DAC, False)):
         z = Spectrum(simulator=CCMIOSimulator)
         z.choose(device)
+        if tape:
+            z.choose(3)
         z.choose(0)
         z.out.clear()
         z.press('!')

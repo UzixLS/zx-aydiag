@@ -15,7 +15,7 @@ tests:
     test_t bus.stress,bus.init,bus.step,bus.draw,ay.silence
     dw 0
 options:
-    option_t device,ay.mode,3,modes
+    option_t core.device_name,ay.mode,3,modes
     option_t stereo,ay.stereo,2,layouts
     option_t core.repeat_name,core.repeat,2,core.boolean
     dw 0
@@ -24,7 +24,6 @@ config: db "Configuration",0
 registers: db "Register test",0
 address: db "Address test",0
 ts: db "TurboSound test",0
-device: db "Device",0
 stereo: db "Stereo",0
 modes: dw detect,single,pair
 detect: db "AUTO",0

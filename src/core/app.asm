@@ -333,6 +333,7 @@ themes: dw day,night
 day: db "DAY",0
 night: db "NIGHT",0
 exit_name: db "Exit",0
+device_name: db "Device",0
 repeat_name: db "Repeat",0
 boolean: dw off,on
 off: db "OFF",0
