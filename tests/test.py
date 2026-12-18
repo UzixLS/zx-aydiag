@@ -528,7 +528,8 @@ def response():
     result = measure(path,'dac')
     for f,measured,levels,relative,clip in result:
         expected = 20*np.log10(np.sinc(f/14188)/np.sinc(1000/14188))
-        assert abs(f-measured)<.21 and abs(relative[0]-expected)<.08
+        hz = round(f*65536/14188) * (3546900/250)/65536
+        assert abs(hz-measured)<.1 and abs(relative[0]-expected)<.08
     export(path,result)
 
 
