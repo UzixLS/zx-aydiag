@@ -9,7 +9,7 @@ options:
     option_t core.device_name,profile,8,profiles
     option_t core.repeat_name,core.repeat,2,core.boolean
     dw 0
-profile: dw 0
+profile: db 0
 profiles: dw fb,dd,b3,df,stereo,sprinter,sd1,sd2
 fb: db "Pentagon/ATM",0
 dd: db "Scorpion",0
@@ -28,10 +28,42 @@ ports:
     db #fb,#4f,0,0
     db #0f,#1f,#4f,#5f
     db #f1,#f3,#f9,#fb
+
+; Menu and tests use the same zero-padded group of four ports at HL.
+selected_ports:
+    ld a,(profile)
+    ld l,a : ld h,0
+    add hl,hl : add hl,hl
+    ld de,ports
+    add hl,de
+    ret
+
+menu_ports:
+    INK theme.current.text
+    TEXT 3,2,"Ports"
+    call selected_ports
+    ex de,hl
+    INK theme.current.value
+    ATXY 3,18
+    ld b,4
+.loop:
+    ld a,(de)
+    or a
+    jr z,.blank
+    call ui.hex
+    jr .next
+.blank:
+    ld a,' '
+    call ui.char
+    ld a,' '
+    call ui.char
+.next:
+    inc l
+    inc de
+    djnz .loop
+    ret
+
 init:
-    ld hl,profile
-    ld de,profiles
-    ld bc,ports
-    ld a,7
+    call selected_ports
     jp dac.init
     endmodule

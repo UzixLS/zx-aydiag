@@ -1,22 +1,24 @@
     module dac
-last_profile: db #ff
-port_map: dw 0
 ports: dw 0
 channels: dw 0                ; binary output mask minus one
 scan: dw 0
 current: db 0
 params:
-    field_t core.device_name,0,0,0
     field_t waveform,waves.shape,6,shapes
+frequency_index equ ($-params)/field_t
     field_t generator.freq,synth.frequency,5000,0
     field_t amp,waves.amplitude,100,0
     field_t bias,waves.offset,255,0
     field_t generator.duty,synth.duty,99,0
+channel_index equ ($-params)/field_t
 channel_field:
     field_t mask_name,channels,14,masks
     field_t scan_name,scan,1,core.boolean
+step_index equ ($-params)/field_t
     field_t fields.step_name,fields.step_size,3,fields.steps
+sweep_index equ ($-params)/field_t
     field_t sweep.label,sweep.zero,0,sweep.setup_choice
+param_count equ ($-params)/field_t
 waveform: db "Waveform",0
 amp: db "Amplitude  %",0
 bias: db "Offset / DC",0
@@ -48,27 +50,19 @@ m13: db "A-CD",0
 m14: db "-BCD",0
 m15: db "ABCD",0
 
-; HL profile word, DE names, BC groups of four ports, A last index.
+; HL points to the device's four port bytes. Keep the mask on Sweep return.
 init:
-    ld (params+field_t.addr),hl
-    ld (params+field_t.choices),de
-    ld (params+field_t.max),a
-    ld (port_map),bc
-    ld hl,params
-    ld a,10
-    call fields.init
-    call synth.init
-    call load_profile
-    jp prepare
-load_profile:
-    ld hl,(params+field_t.addr)
-    ld a,(hl)
-    add a,a
-    add a,a
-    ld e,a : ld d,0
-    ld hl,(port_map)
-    add hl,de
+    ld de,(ports)
     ld (ports),hl
+    or a
+    sbc hl,de
+    jr z,.same
+    xor a
+    ld (channels),a
+.same:
+    xor a
+    ld (current),a
+    ld hl,(ports)
     inc hl
     ld a,(hl)
     or a
@@ -81,17 +75,12 @@ load_profile:
     ld a,14
 .set:
     ld (channel_field+field_t.max),a
-    ld a,(outputs.profile)
-    ld hl,last_profile
-    cp (hl)
-    jr z,.same
-    ld (hl),a
-    xor a
-    ld (channels),a
-.same:
-    xor a
-    ld (current),a
-    ret
+    ld hl,params
+    ld a,param_count
+    call fields.init
+    call synth.init
+    call synth.tune_current
+    jp waves.make
 
 ; Send midscale only to the selected hardware profile. Profiles may overlap.
 quiet:
@@ -128,7 +117,7 @@ step:
     cp INPUT_KEY_ACT
     jr nz,.edit
     ld a,(fields.index)
-    cp 9
+    cp sweep_index
     ld hl,sweep_driver
     jp z,sweep.open
     call core.suppress
@@ -146,20 +135,11 @@ step:
     ret nc
     call core.refresh
     ld a,(fields.index)
-    or a
-    jr nz,.param
-    ; A profile switch stops the old output, never strobes the new ports.
-    call stop
-    call load_profile
-    ld a,#ff
-    ld (fields.previous),a
-    ret
-.param:
-    cp 8
+    cp step_index
     ret z
-    cp 2
+    cp frequency_index
     jp z,synth.tune_current
-    cp 6
+    cp channel_index
     jr nc,.reroute
     call synth.ensure_duty
     jp waves.make
@@ -171,9 +151,6 @@ step:
     xor a
     ld (current),a
     jp route
-prepare:
-    call synth.tune_current
-    jp waves.make
 
 route:
     call synth.reset_slots
@@ -231,35 +208,24 @@ draw:
     jp z,.status
     call fields.draw
     ld a,(fields.index)
-    cp 6
+    cp channel_index
     jp nc,draw_mask
     jp .actual
 .full:
     call fields.draw
-    INK theme.current.title
-    TEXT 3,2,"Ports                   "
-    ld de,(ports)
-    ATXY 3,18
-    ld b,4
-.port:
-    ld a,(de)
-    or a
-    jr z,.details
-    call ui.hex
-    inc l
-    inc de
-    djnz .port
-.details:
     INK theme.current.text
-    TEXT 15,2,"A/B left   C/D right       "
     ld a,(channel_field+field_t.max)
     cp 14
-    jr z,.clock
-    TEXT 15,2,"A left     B right         "
-    ld a,(channel_field+field_t.max)
+    jr z,.quad
     or a
-    jr nz,.clock
-    TEXT 15,2,"Mono                       "
+    jr nz,.stereo
+    TEXT 15,2,"Mono"
+    jr .clock
+.stereo:
+    TEXT 15,2,"A left     B right"
+    jr .clock
+.quad:
+    TEXT 15,2,"A/B left   C/D right"
 .clock:
     call generator.clock_info
     call .actual

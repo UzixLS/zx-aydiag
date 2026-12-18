@@ -119,6 +119,12 @@ class Spectrum:
         assert self.val('core.selected') == index
         self.press('!')
 
+    def dac_menu(self, profile):
+        self.choose(Root.DAC)
+        for _ in range((profile-self.val('outputs.profile')) % 8):
+            self.choose(2)
+        assert self.val('outputs.profile') == profile
+
     def screen(self):
         font = {bytes(self.mem[0x3c00+k*8:0x3c08+k*8]): chr(k) for k in range(32,128)}
         lines = []

@@ -292,6 +292,7 @@ option:
     ld a,(state)
     or a
     jr z,.theme
+    call menu_ui.details
     ld a,1
     ld (one_row),a
     ld a,(selected)

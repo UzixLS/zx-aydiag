@@ -18,6 +18,7 @@ tests   word
 options word
 enter   word
 leave   word
+details word 0       ; optional menu information, refreshed after option changes
     ENDS
 
     STRUCT test_t

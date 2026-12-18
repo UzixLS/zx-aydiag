@@ -35,7 +35,10 @@ show:
     call core.append
     ld a,(core.state)
     or a
-    jr nz,.footer
+    jr z,.root
+    call details
+    jr .footer
+.root:
     ld a,(core.count)
     cp 10
     call c,art.intro
@@ -129,4 +132,13 @@ highlight:
     jp nz,.row
     ret
 
+; Draw read-only device information on menu entry and after an edit.
+details:
+    ld ix,(core.device)
+    ld l,(ix+device_t.details)
+    ld h,(ix+device_t.details+1)
+    ld a,h
+    or l
+    ret z
+    jp (hl)
     endmodule

@@ -528,11 +528,9 @@ def pcm_banks():
     z = Spectrum()
     z.mount((BUILD/'main.trd').read_bytes())
     z.mem[z.labels['disk_mode']] = 1
-    z.choose(Root.DAC)
+    z.dac_menu(6)
     z.choose(0)
-    z.press("O")
-    z.press("O")
-    for _ in range(6):
+    for _ in range(5):
         z.press("A")
     z.press("P")  # Generator only has B enabled.
     z.press("A")
@@ -622,13 +620,12 @@ def sweep_controls():
     assert z.val('sweep.from', 2) == 30 and z.val('sweep.to', 2) == 16000
     # Even non-periodic shapes keep gain and bias when Sweep uses sine.
     z = Spectrum()
-    z.choose(Root.DAC)
+    z.dac_menu(7)
     z.choose(0)
-    z.press("O")
     for field, val in [('waves.shape',5), ('waves.amplitude',0), ('waves.offset',160),
                        ('dac.channels',14), ('dac.scan',1)]:
         z.mem[z.labels[field]] = val
-    for _ in range(9):
+    for _ in range(8):
         z.press('A')
     z.press('!')
     z.press('!')
@@ -838,10 +835,12 @@ def device_selection():
     z.choose(2)
     assert 'Device          Scorpion' in z.screen()
     z.choose(0)
-    assert 'Device          Scorpion' in z.screen()
+    assert 'Device' not in z.screen() and 'Ports' not in z.screen()
+    assert 'Waveform        SINE' in z.screen()
     z.press('P')
+    assert 'Waveform        SQUARE' in z.screen()
     z.press(' ')
-    assert 'Device          GS Covox' in z.screen()
+    assert 'Device          Scorpion' in z.screen() and 'Ports           DD' in z.screen()
     z.press(' ')
     z.choose(Root.ULA)
     assert 'Device          Tape Out' in z.screen()
@@ -892,13 +891,15 @@ def dac():
     profiles = [[251],[221],[179],[223],[15,79],[251,79],[15,31,79,95],[241,243,249,251]]
     for idx, ports in enumerate(profiles):
         z = Spectrum()
-        z.choose(Root.DAC)
-        z.choose(0)
         z.out.clear()
-        for _ in range(idx):
-            z.press('P')
+        z.dac_menu(idx)
+        expected = ' '.join(f'{port:02X}' for port in ports)
+        assert z.screen().splitlines()[3].strip() == 'Ports           '+expected
+        assert z.mem[0x5800+3*32+18] == 0x39
+        z.choose(0)
         assert not z.out
-        for _ in range(6):
+        assert 'Ports' not in z.screen() and 'Device' not in z.screen()
+        for _ in range(5):
             z.press('A')
         z.press('O')
         z.press('!')
@@ -910,10 +911,10 @@ def dac():
         z.press(' ')
         assert all(v == 128 for _,_,v in z.out[-len(ports):])
     z = Spectrum()
-    z.choose(Root.DAC)
+    z.choose(Root.THEME)
+    z.dac_menu(7)
     z.choose(0)
-    z.press("O")
-    for _ in range(6):
+    for _ in range(5):
         z.press('A')
     for _ in range(4):
         z.press('P')
@@ -924,11 +925,23 @@ def dac():
         assert z.val('dac.current') == mask
         z.frame()
     z.press(' ')
+    # Returning from the generator must restore the header. Wrapping to mono
+    # clears the other three addresses without writing to any DAC.
+    assert 'Ports           F1 F3 F9 FB' in z.screen()
+    assert z.mem[0x5800+3*32+18] == 0x06
+    z.out.clear()
+    z.choose(2)
+    assert z.screen().splitlines()[3].strip() == 'Ports           FB'
+    assert 'Device          Pentagon/ATM' in z.screen()
+    z.choose(0)
+    assert not z.out and z.val('dac.channels') == 0
+    z.press('!')
+    assert {p for _,p,_ in z.out} == {0xfffb}
+    z.press(' ')
     for wave in range(7):
         z = Spectrum()
         z.choose(Root.DAC)
         z.choose(0)
-        z.press('A')
         for _ in range(wave):
             z.press('P')
         z.out.clear()

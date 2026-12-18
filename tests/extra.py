@@ -27,10 +27,8 @@ def timing():
             (71680,3584000,250), (141816,7000000,506), (283632,14000000,1002),
             (567264,28000000,1994)]):
         z = Spectrum(period=period)
-        z.choose(Root.DAC)
+        z.dac_menu(6)
         z.choose(0)
-        z.press('O')
-        z.press('O')
         z.press('!')
         assert z.val('cpu_index') == index
         rate = z.val('synth.rate',2)
@@ -51,10 +49,11 @@ def live_edit():
     z.press('!')
     z.out.clear()
     z.press('P')
-    assert all(p == 0xfffb for _,p,_ in z.out) and z.out[-1][2] == 128
-    assert z.val('synth.running') == 0
-    z.press('A')
-    for _ in range(5):
+    assert {p for _,p,_ in z.out} == {0xfffb}
+    assert z.val('synth.running') and z.val('waves.shape') == 1
+    z.press('!')
+    assert z.out[-1][2] == 128 and not z.val('synth.running')
+    for _ in range(4):
         z.press('P')
     assert 'N/A' in z.screen()
     for _ in range(3):
