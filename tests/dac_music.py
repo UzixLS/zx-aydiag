@@ -136,7 +136,7 @@ def four_voices():
     z.frame('KM')
     z.frame()
     for _ in range(2):
-        z.choose(2)
+        z.option()
     z.choose(1)
     assert 'MX1' in z.screen()
     z.out.clear()

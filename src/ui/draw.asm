@@ -7,15 +7,24 @@
     db msg,0
     ENDM
     MACRO INK role
-    push af
-    ld a,(role)
-    ld (ui.ink),a
-    pop af
+    assert role >= theme.current && role < theme.current+palette_t
+    call ui.inks + (role-theme.current)*ui.ink_size
     ENDM
 
 ; HL = row:column. Printing advances L and preserves BC.
     module ui
 ink: db 0
+; Share one AF-preserving setter per palette role across all screens.
+ink_size equ 9
+inks:
+    dup palette_t, role_id
+    push af
+    ld a,(theme.current + role_id)
+    ld (ink),a
+    pop af
+    ret
+    edup
+    assert $-inks == palette_t*ink_size
 clear:
     ld hl,#4000
     ld de,#4001

@@ -126,10 +126,13 @@ class Spectrum:
         assert self.val('core.selected') == index
         self.press('!')
 
+    def option(self, offset=0):
+        self.choose(self.val('core.split') + offset)
+
     def dac_menu(self, profile):
         self.choose(Root.DAC)
         for _ in range((profile-self.val('outputs.profile')) % 8):
-            self.choose(2)
+            self.option()
         assert self.val('outputs.profile') == profile
 
     def screen(self):
@@ -140,3 +143,20 @@ class Spectrum:
             lines.append(''.join(font.get(bytes(self.mem[p+x+i*256] for i in range(8)), '?')
                                  for x in range(32)))
         return '\n'.join(lines)
+
+
+def saa_writes(z, pro):
+    """Decode one complete SAA session including selection and mute."""
+    addr, data = (0xfffd,0xbffd) if pro else (0x01ff,0x00ff)
+    trace = [(p,v) for _,p,v in z.out if p != 0x7ffd]
+    if pro:
+        assert trace[0] == (addr,0xf7) and trace[-1] == (addr,0xff)
+        trace = trace[1:-1]
+    assert len(trace)%2 == 0
+    assert all(p == (data if i%2 else addr) for i,(p,v) in enumerate(trace))
+    writes = [(a[1],b[1]) for a,b in zip(trace[::2],trace[1::2])]
+    valid = {*range(6), *range(8,14), 16,17,18,20,21,22,24,25,28}
+    assert all(r in valid for r,v in writes)
+    assert writes[-9:] == [(28,2),(24,0),(25,0)] + [(r,0) for r in reversed(range(6))]
+    assert not z.saa_selected and not z.writes
+    return writes

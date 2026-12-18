@@ -9,7 +9,7 @@ tests:
     test_t sound,listen.init,listen.step,listen.draw,listen.stop
     test_t compare,listen.init,listen.step,listen.draw,listen.stop
     test_t generator,tone.init,tone.step,tone.draw,ay.silence
-    test_t edit,editor.init,editor.step,editor.draw,editor.stop
+    test_t editor.name,ay_edit.init,ay_edit.step,editor.draw,editor.stop
     test_t song,music.init,music.step,music.draw,ay.silence
     test_t bus.title,bus.init,bus.step,bus.draw,ay.silence
     dw 0
@@ -34,6 +34,5 @@ acb: db "ACB",0
 sound: db "Sound test",0
 compare: db "Channel comparison",0
 generator: db "Signal generator",0
-edit: db "Register editor",0
 song: db "Music test",0
     endmodule

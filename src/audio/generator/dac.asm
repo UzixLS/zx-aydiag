@@ -63,13 +63,10 @@ init:
     xor a
     ld (current),a
     ld hl,(ports)
-    inc hl
-    ld a,(hl)
-    or a
+    call outputs.count_ports
+    dec a
     jr z,.set
-    inc hl
-    ld a,(hl)
-    or a
+    cp 1
     ld a,2
     jr z,.set
     ld a,14
@@ -85,19 +82,7 @@ init:
 ; Send midscale only to the selected hardware profile. Profiles may overlap.
 quiet:
     ld hl,(ports)
-    ld b,#ff
-    ld d,4
-.loop:
-    ld a,(hl)
-    or a
-    ret z
-    ld c,a
-    ld a,#80
-    out (c),a
-    inc hl
-    dec d
-    jr nz,.loop
-    ret
+    jp outputs.neutral
 stop:
     ld a,(synth.running)
     or a
@@ -214,19 +199,8 @@ draw:
 .full:
     call fields.draw
     INK theme.current.text
-    ld a,(channel_field+field_t.max)
-    cp 14
-    jr z,.quad
-    or a
-    jr nz,.stereo
-    TEXT 15,2,"Mono"
-    jr .clock
-.stereo:
-    TEXT 15,2,"A left     B right"
-    jr .clock
-.quad:
-    TEXT 15,2,"A/B left   C/D right"
-.clock:
+    ATXY 15,2
+    call outputs.sides
     call generator.clock_info
     call .actual
 .status:

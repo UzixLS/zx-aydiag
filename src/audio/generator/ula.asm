@@ -49,9 +49,8 @@ step:
     jp core.refresh
 stop:
     call synth.stop
-    ld a,(theme.current.border)
-    out (#fe),a
-    ret
+    xor a
+    jp put
 draw:
     ld a,(fields.previous)
     cp #ff

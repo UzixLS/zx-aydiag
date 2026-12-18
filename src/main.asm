@@ -22,6 +22,8 @@ begin:
     include "audio/generator/tables.asm"
     include "audio/pcm_tables.asm"
     include "audio/generator/waves.asm"
+    include "ui/registers.asm"
+    include "audio/generator/panel.asm"
     display "Low RAM end ",$
     assert $ <= #8000
 
@@ -68,7 +70,7 @@ main:
     include "platform/timing.asm"
     include "ui/art.asm"
     include "core/app.asm"
-    include "audio/generator/panel.asm"
+    include "ui/register_view.asm"
     include "audio/generator/engine.asm"
     include "audio/generator/dac.asm"
     include "audio/generator/ula.asm"

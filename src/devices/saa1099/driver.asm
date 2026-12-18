@@ -1,6 +1,6 @@
     module saa
 device: db 0                    ; 0 = SAM Coupe, 1 = TurboSound FM Pro
-active: db 0                    ; selected for a playing test
+active: db 0                    ; selected for an active test
 
 ; D = register, A = data. Preserve A, DE and HL for the channel loops.
 put:
@@ -22,7 +22,7 @@ put:
     ret
 
 ; The TSFM Pro uses bit 3 of its #Fx configuration latch. Claim the AY
-; ports only for actual playback. Keep SAA selected across notes and frames.
+; ports only while accessing SAA. Keep SAA selected across notes and frames.
 prepare:
     ld a,(active)
     or a

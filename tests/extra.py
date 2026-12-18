@@ -8,7 +8,7 @@ def themes():
         if night:
             z.choose(Root.THEME)
         z.out.clear()
-        for device, count in enumerate([11, 3, 2, 3]):
+        for device, count in enumerate([11, 4, 3, 4]):
             z.choose(device)
             for test in range(count):
                 z.choose(test)
@@ -65,7 +65,7 @@ def live_edit():
     z.press(' ')
     z.press(' ')
     z.choose(Root.ULA)
-    z.choose(3)  # Tape Out
+    z.option()  # Tape Out
     z.choose(0)
     z.press('A')
     for _ in range(25):
@@ -83,7 +83,7 @@ def contention():
         z = Spectrum(simulator=CCMIOSimulator)
         z.choose(device)
         if tape:
-            z.choose(3)
+            z.option()
         z.choose(0)
         z.out.clear()
         z.press('!')

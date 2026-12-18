@@ -1,6 +1,7 @@
 """Headless integration checks. Only the disk BIOS and external hardware are mocked."""
 import sys
-from machine import BUILD, Root, Spectrum
+from machine import BUILD, Root, Spectrum, saa_writes
+from editors import saa_editor, dac_editor, ula_editor
 from dac_music import four_voices, multichannel_wav
 from extra import themes, timing, live_edit, contention
 from skoolkit import tap2sna
@@ -493,23 +494,6 @@ def music():
         silent(z)
 
 
-def saa_writes(z, pro):
-    """Decode one complete SAA session including selection and mute."""
-    addr, data = (0xfffd,0xbffd) if pro else (0x01ff,0x00ff)
-    trace = [(p,v) for _,p,v in z.out if p != 0x7ffd]
-    if pro:
-        assert trace[0] == (addr,0xf7) and trace[-1] == (addr,0xff)
-        trace = trace[1:-1]
-    assert len(trace)%2 == 0
-    assert all(p == (data if i%2 else addr) for i,(p,v) in enumerate(trace))
-    writes = [(a[1],b[1]) for a,b in zip(trace[::2],trace[1::2])]
-    valid = {*range(6), *range(8,14), 16,17,18,20,21,22,24,25,28}
-    assert all(r in valid for r,v in writes)
-    assert writes[-9:] == [(28,2),(24,0),(25,0)] + [(r,0) for r in reversed(range(6))]
-    assert not z.saa_selected and not z.writes
-    return writes
-
-
 def saa():
     # The same Z80 player must drive both interfaces, including the TRD path.
     for pro in (False,True):
@@ -523,7 +507,7 @@ def saa():
         assert 'Device          SAM #xxFF' in z.screen() and 'Repeat' in z.screen()
         assert 'Ports           #01FF #00FF' in z.screen()
         if pro:
-            z.choose(3)
+            z.option()
             assert 'Device          TSFM Pro' in z.screen()
             assert 'Ports           #FFFD #BFFD' in z.screen()
         z.choose(0)
@@ -573,7 +557,7 @@ def saa():
         z.press(' ')
         saa_writes(z,pro)
         if pro:
-            z.choose(4)  # Repeat reclaims the chip on the next pass.
+            z.option(1)  # Repeat reclaims the chip on the next pass.
             z.out.clear()
             z.choose(1)
             finish(z,510)
@@ -583,9 +567,9 @@ def saa():
             assert z.saa_selected
             z.press(' ')
             saa_writes(z,pro)
-            z.choose(4)
+            z.option(1)
             z.out.clear()
-            z.choose(3)
+            z.option()
             assert 'Ports           #01FF #00FF' in z.screen() and not z.out
             z.choose(1)
             z.press(' ')
@@ -631,7 +615,7 @@ def playlists():
     tune = b'test:d=4,o=5,b=120:a4,8p,8c#6.,16d.6'
     z.disk[start:start+len(tune)+1] = tune + bytes([0])
     z.choose(Root.ULA)
-    z.choose(3)  # Load a replacement RTTTL on Tape Out.
+    z.option()  # Load a replacement RTTTL on Tape Out.
     z.out.clear()
     z.choose(2)
     assert {v for _,p,v in z.out if p & 255 == 254} == {7, 15}
@@ -747,7 +731,7 @@ def pcm_banks():
 def open_sweep(z, device, tape=False):
     z.choose(device)
     if tape:
-        z.choose(3)
+        z.option()
     z.choose(7 if device == Root.AY else 0)
     for _ in range(z.val("fields.count")-1):
         z.press("A")
@@ -994,13 +978,13 @@ def device_selection():
     z.choose(Root.ULA)
     assert 'Device          Beeper' in z.screen()
     z.out.clear()
-    z.choose(3)
-    z.choose(4)
+    z.option()
+    z.option(1)
     assert 'Device          Tape Out' in z.screen() and 'Repeat          ON' in z.screen()
     z.press(' ')
     z.choose(Root.DAC)
     assert 'Device          Pentagon/ATM' in z.screen()
-    z.choose(2)
+    z.option()
     assert 'Device          Scorpion' in z.screen()
     z.choose(0)
     assert 'Device' not in z.screen() and 'Ports' not in z.screen()
@@ -1012,7 +996,7 @@ def device_selection():
     z.press(' ')
     z.choose(Root.ULA)
     assert 'Device          Tape Out' in z.screen()
-    z.choose(3)
+    z.option()
     assert 'Device          Beeper  ' in z.screen() and 'Repeat          ON' in z.screen()
     assert not any(v & 24 for _,p,v in z.out if p & 255 == 254)
     z.choose(0)
@@ -1031,7 +1015,7 @@ def ula():
             border = 0 if night else 7
             z.choose(Root.ULA)
             if bit == 8:
-                z.choose(3)
+                z.option()
             z.choose(0)
             assert name in z.screen() and pin in z.screen()
             z.out.clear()
@@ -1098,7 +1082,7 @@ def dac():
     assert 'Ports           F1 F3 F9 FB' in z.screen()
     assert z.mem[0x5800+3*32+18] == 0x06
     z.out.clear()
-    z.choose(2)
+    z.option()
     assert z.screen().splitlines()[3].strip() == 'Ports           FB'
     assert 'Device          Pentagon/ATM' in z.screen()
     z.choose(0)
@@ -1116,6 +1100,12 @@ def dac():
         z.press('!')
         cadence(z.out[1:])
         v = [v for _,_,v in z.out[1:]]
+        if wave in (2,3):
+            # Triangle and saw are generated from the scaled LUT before play.
+            table, scale = z.labels['synth.wave'], z.labels['synth.levels']
+            for i in range(256):
+                src = i if wave == 3 else 2*min(i,255-i)
+                assert z.mem[table+i] == z.mem[scale+src]
         if wave == 0:
             assert min(v) == 64 and max(v) == 192 and len(set(v)) > 90
         elif wave == 1:
@@ -1135,6 +1125,10 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,families,bus_phases,bus,manual,listening,music,saa,playlists,disk_tracks,pcm_banks,four_voices,multichannel_wav,sweep_controls,response,rtttl_pitch,device_selection,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot, navigation, registers, families, bus_phases, bus, manual,
+                  saa_editor, dac_editor, ula_editor, listening, music, saa,
+                  playlists, disk_tracks, pcm_banks, four_voices, multichannel_wav,
+                  sweep_controls, response, rtttl_pitch, device_selection, ula,
+                  dac, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

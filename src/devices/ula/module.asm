@@ -4,6 +4,7 @@ tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,sequence,advance,show,stop
     test_t generator.song,rtttl.init,rtttl.step,music_draw,stop
+    test_t editor.name,ula_edit.init,editor.step,editor.draw,editor.stop
     dw 0
 options:
     option_t core.device_name,device,2,devices
@@ -21,6 +22,15 @@ mask:
     ld a,#10
     ret z
     ld a,#08
+    ret
+
+; A contains the selected sound bit, other sound output is inactive.
+; Return the complete byte sent to the ULA, including the theme border.
+put:
+    ld e,a
+    ld a,(theme.current.border)
+    or e
+    out (#fe),a
     ret
 
 music_draw:

@@ -5,6 +5,7 @@ tests:
     test_t generator.name,init,step,draw,stop
     test_t generator.sound,channels,next,show,stop
     test_t generator.song,song,play,music_screen,stop
+    test_t editor.name,saa_edit.init,editor.step,editor.draw,editor.stop
     dw 0
 options:
     option_t core.device_name,device,2,devices

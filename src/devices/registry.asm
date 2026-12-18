@@ -8,8 +8,11 @@
     include "ay/music.asm"
     include "ay/menu.asm"
     include "ula/module.asm"
+    include "ula/editor.asm"
     include "dac/module.asm"
+    include "dac/editor.asm"
     include "saa1099/module.asm"
+    include "saa1099/editor.asm"
     IFDEF TEST_DEVICE
     include "tests/device.asm"
     ENDIF

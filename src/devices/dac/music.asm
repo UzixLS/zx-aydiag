@@ -184,16 +184,8 @@ draw:
     call ui.number
 .sides:
     INK theme.current.title
-    ld a,(outputs_count)
-    cp 4
-    jr z,.quad
-    cp 2
-    ret nz
-    TEXT 10,2,"A left     B right"
-    ret
-.quad:
-    TEXT 10,2,"A/B left   C/D right"
-    ret
+    ATXY 10,2
+    jp outputs.sides
 stereo: db " A      A      B      B",0
 quad:   db " A      B      C      D",0
 

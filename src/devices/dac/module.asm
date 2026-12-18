@@ -1,9 +1,11 @@
+    include "driver.asm"
     include "music.asm"
     module outputs
 name: db "Covox / SounDrive",0
 tests:
     test_t generator.name,init,dac.step,dac.draw,dac.stop
     test_t generator.song,dac_music.init,dac_music.step,dac_music.draw,dac_music.stop
+    test_t editor.name,dac_edit.init,editor.step,editor.draw,editor.stop
     dw 0
 options:
     option_t core.device_name,profile,8,profiles
@@ -19,23 +21,27 @@ stereo: db "Stereo",0
 sprinter: db "Sprinter",0
 sd1: db "SD Mode 1",0
 sd2: db "SD Mode 2",0
-ports:
-    db #fb,0,0,0
-    db #dd,0,0,0
-    db #b3,0,0,0
-    db #df,0,0,0
-    db #0f,#4f,0,0
-    db #fb,#4f,0,0
-    db #0f,#1f,#4f,#5f
-    db #f1,#f3,#f9,#fb
 
-; Menu and tests use the same zero-padded group of four ports at HL.
-selected_ports:
-    ld a,(profile)
-    ld l,a : ld h,0
-    add hl,hl : add hl,hl
-    ld de,ports
-    add hl,de
+; Describe the physical outputs at the screen position in HL.
+sides:
+    push hl
+    call selected_ports
+    call count_ports
+    pop hl
+    cp 4
+    jr z,.quad
+    cp 2
+    jr z,.stereo
+    call ui.literal
+    db "Mono",0
+    ret
+.stereo:
+    call ui.literal
+    db "A left     B right",0
+    ret
+.quad:
+    call ui.literal
+    db "A/B left   C/D right",0
     ret
 
 menu_ports:

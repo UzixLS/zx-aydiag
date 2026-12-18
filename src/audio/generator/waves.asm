@@ -56,28 +56,40 @@ make:
     jr z,.walk
     cp 1
     jr z,.square
-    ld hl,sources
-    or a
-    jr z,.copy
-    dec a
-    add a,h
-    ld h,a
-.copy:
+    cp 2
+    jr z,.triangle
+    cp 3
+    jr z,.ramp
+    ld hl,sine
     ld de,synth.wave
     ld b,high synth.levels
 .loop:
     ld c,(hl)
     ld a,(bc)
     ld (de),a
-    inc l
+    inc hl
     inc e
     jr nz,.loop
+    ret
+; Build the two mirrored halves from 0,2,...,254 before playback.
+.triangle:
+    ld hl,synth.levels
+    ld de,synth.wave
+    ld bc,synth.wave+255
+.mirror:
+    ld a,(hl)
+    ld (de),a
+    ld (bc),a
+    inc e : dec c
+    inc l : inc l
+    jr nz,.mirror
     ret
 .noise:
     ld hl,synth.noise_code
     call synth.oscillator
     ld hl,1
     ld (synth.phase),hl
+.ramp:
     ld hl,synth.levels
     ld de,synth.wave
     ld bc,256
@@ -124,9 +136,9 @@ square:
     inc l
     jr nz,.loop
     ret
-    align 256
-sources:
+sine:
     lua allpass
         dofile("lua/waves.lua")
     endlua
+    assert $-sine == 256
     endmodule
