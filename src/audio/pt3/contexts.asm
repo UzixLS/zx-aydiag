@@ -2,9 +2,6 @@
 ; INIT builds the tables in the decoder workspace. Save PSG2 first, then
 ; initialize PSG1 in place. Only the live prefix changes during playback.
 live equ VAR0END-VARS
-second: block VARSEND-VARS,0
-second_regs equ second+(AYREGS-VARS)
-saved: block live,0
     assert live == VT_+16-VARS
 
 ; The original INIT clears channels, but retains control bytes such as
@@ -48,4 +45,12 @@ copy_live:
     ld bc,live
     ldir
     ret
+
+; Use the gap after the IM2 handler for the routines above and align
+; the second context for its other use as two DDS lookup tables.
+    assert $ <= #8200
+    align 256
+second: block VARSEND-VARS,0
+second_regs equ second+(AYREGS-VARS)
+saved: block live,0
     endmodule

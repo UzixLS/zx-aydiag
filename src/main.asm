@@ -45,9 +45,6 @@ irq:
     reti
 
 frames: db 0
-    ; The second PT3 context doubles as page-aligned DDS scratch RAM.
-    assert $ <= #8200
-    org #8200
     include "audio/pt3/contexts.asm"
 
 main:
