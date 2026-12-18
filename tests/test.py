@@ -357,6 +357,33 @@ def music():
         silent(z)
 
 
+def saa():
+    z = Spectrum()
+    z.choose(4)
+    z.choose(0)
+    z.out.clear()
+    z.press("!")
+    z.press("P")
+    z.press(" ")
+    def writes():
+        assert all(p == (0xff if i%2 else 0x1ff) for i,(_,p,_) in enumerate(z.out))
+        return [(a[2], b[2]) for a,b in zip(z.out[::2], z.out[1::2])]
+    assert (1, 0x99) in writes() and dict(writes())[28] == 2
+    z.out.clear()
+    z.choose(1)
+    finish(z,510)
+    assert [(r,v) for r,v in writes() if r<6 and v] == [
+        (r, v) for r in range(6) for v in (9,144)]
+    z.press(" ")
+    z.out.clear()
+    z.choose(2)
+    assert finish(z,7000) > 4000
+    assert {r for r,v in writes() if r<6 and v} == set(range(6))
+    assert dict(writes())[28] == 2
+    z.press(" ")
+    assert z.val("core.state") == 1
+
+
 def cadence(trace, cycles=250):
     assert len(trace) >= 250
     assert {b[0]-a[0] for a,b in zip(trace,trace[1:])} == {cycles}
@@ -387,9 +414,9 @@ def ula():
 def dac():
     for dev, profiles in [(3, [[251],[221],[179],[223],[15,79],[251,79]]),
                           (4, [[15,31,79,95],[241,243,249,251]])]:
-        for idx, ports in enumerate(profiles):
+        for idx, ports in enumerate(profiles, 6 if dev==4 else 0):
             z = Spectrum()
-            z.choose(dev)
+            z.choose(3)
             z.choose(0)
             z.out.clear()
             for _ in range(idx):
@@ -407,8 +434,9 @@ def dac():
             z.press(' ')
             assert all(v == 128 for _,_,v in z.out[-len(ports):])
     z = Spectrum()
-    z.choose(4)
+    z.choose(3)
     z.choose(0)
+    z.press("O")
     for _ in range(6):
         z.press('A')
     for _ in range(4):
@@ -450,6 +478,6 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot,navigation,registers,bus,manual,listening,music,ula,dac,themes,timing,live_edit,contention):
+    for suite in (boot,navigation,registers,bus,manual,listening,music,saa,ula,dac,themes,timing,live_edit,contention):
         suite()
         print('PASS', suite.__name__)

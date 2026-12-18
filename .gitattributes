@@ -2,6 +2,8 @@
 *.bat text eol=crlf
 *.png binary
 *.pt3 binary
+*.etc binary
+*.wav binary
 *.bin binary
 *.tap binary
 *.trd binary

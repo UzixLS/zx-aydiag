@@ -64,4 +64,5 @@ boot:
     savetrd "main.trd","boot.B",boot,boot.end-boot,10
     savetrd "main.trd",&"boot.B",begin,code_end-begin
     savetrd "main.trd","AY1.C",#c000,dual_song-#c000
-    savetrd "main.trd","TS1.C",dual_song,payload_end-dual_song
+    savetrd "main.trd","TS1.C",dual_song,saa_song-dual_song
+    savetrd "main.trd","SA1.C",saa_song,payload_end-saa_song

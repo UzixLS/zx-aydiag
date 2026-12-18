@@ -58,6 +58,7 @@ main:
     include "audio/generator/engine.asm"
     include "audio/generator/dac.asm"
     include "audio/generator/ula.asm"
+    include "audio/etracker/decoder.asm"
     include "devices/registry.asm"
 end_code:
     display "High RAM end ",$
@@ -68,11 +69,13 @@ single_song:
     incbin "res/music/lyraii8.pt3"
 dual_song:
     incbin "res/music/lyra8mix.pt3"
+saa_song:
+    incbin "res/music/again.etc"
 music_end:
     assert $ <= #10000
     assert dual_song-single_song > 201
     assert {b single_song+100} > 0
-footer equ music_end-16
+footer equ saa_song-16
     assert {footer} == #5450 && {footer+2} == #2133
     assert {footer+6} == #5450 && {footer+8} == #2133
     assert {footer+12} == #3230 && {footer+14} == #5354
@@ -83,6 +86,7 @@ footer equ music_end-16
     export main
     export stack_top
     export begin
+    export saa_song
     export dual_song
     export disk_mode
     savebin "main.bin",begin,end_code-begin

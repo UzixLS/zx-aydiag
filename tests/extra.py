@@ -8,7 +8,7 @@ def themes():
         if night:
             z.choose(5)
         z.out.clear()
-        for device, count in enumerate([12, 3, 3, 1, 1]):
+        for device, count in enumerate([12, 3, 3, 1, 3]):
             z.choose(device)
             for test in range(count):
                 z.choose(test)
@@ -27,8 +27,10 @@ def timing():
             (71680,3500000,250), (141816,7000000,506), (283632,14000000,1002),
             (567264,28000000,1994)]):
         z = Spectrum(period=period)
-        z.choose(4)
+        z.choose(3)
         z.choose(0)
+        z.press('O')
+        z.press('O')
         z.press('!')
         assert z.val('cpu_index') == index
         rate = z.val('synth.rate',2)
@@ -77,7 +79,7 @@ def live_edit():
 
 def contention():
     from skoolkit.ccmiosimulator import CCMIOSimulator
-    for device in (1, 2, 3, 4):
+    for device in (1, 2, 3):
         z = Spectrum(simulator=CCMIOSimulator)
         z.choose(device)
         z.choose(0)
