@@ -10,7 +10,8 @@ kind:        db 0                 ; device-local test index
 selected:    db 0
 root_row:    db 0
 repeat:      db 0
-finished:    db 0
+finished:    db 0             ; 0 running, 1 complete, 2 unable to start
+blocked equ 2
 dirty:       db 0
 lock:        db 0
 again:       db 0
@@ -56,9 +57,12 @@ dispatch:
     ld a,(finished)
     or a
     jr z,.running
+    cp blocked
+    jr z,.manual
     ld a,(repeat)
     or a
     jr nz,.repeat
+.manual:
     ld a,(var_input_key)
     cp INPUT_KEY_ACT
     jp z,restart
@@ -90,6 +94,8 @@ draw:
     ld a,(finished)
     or a
     ret z
+    cp blocked
+    jp z,ui.done
     ld a,(repeat)
     or a
     ret nz
@@ -108,6 +114,11 @@ refresh:
 finish:
     call stop
     ld a,1
+    jr finish_state
+unavailable:
+    call stop
+    ld a,blocked
+finish_state:
     ld (finished),a
     jp refresh
 stop:
@@ -222,7 +233,7 @@ activate:
     push de : pop ix
     ld hl,split
     cp (hl)
-    jr nc,option
+    jp nc,option
     ld hl,state
     inc (hl)
     ld a,(hl)
@@ -243,6 +254,9 @@ activate:
     ld (kind),a
     jr begin_test
 restart:
+    ld a,(finished)
+    cp blocked
+    jr z,begin_test
     call suppress
     call ui.back
     xor a

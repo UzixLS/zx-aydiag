@@ -18,7 +18,13 @@ mask: db 0
 seen: db 0
 init:
     call clear
-    call ay.probe
+    ld a,(core.kind)
+    cp 4
+    ld a,(ay.mode)
+    jr nz,.probe
+    ld a,2
+.probe:
+    call ay.probe_as
     ; A selector that disappears during a run must still be exercised.
     ld a,(core.again)
     or a
@@ -29,6 +35,24 @@ init:
     ld (ay.active),a
 .save:
     ld (seen),a
+    ; A failed echo on a confirmed chip is diagnostic, even if the
+    ; register responds on retry. With no chip, report the first failure.
+    ld b,a
+    ld a,1
+    ld (phase),a
+    ld a,b
+    cp 2
+    jr z,.second
+    xor a
+    ld ix,ay.primary
+    call probe_error
+.second:
+    bit 1,b
+    jr z,.models
+    ld a,1
+    ld ix,ay.secondary
+    call probe_error
+.models:
     call model.identify
     ld a,(core.kind)
     or a
@@ -36,11 +60,15 @@ init:
     inc a
 .begin:
     ld (phase),a
-    cp 4
-    jr nz,reset
-    ld a,3
-    ld (ay.active),a
     jr reset
+probe_error:
+    ld d,(ix+ay.probe_t.reg)
+    bit 7,d
+    ret nz
+    call ay.select
+    ld e,(ix+ay.probe_t.expect)
+    ld a,(ix+ay.probe_t.actual)
+    jp observe_raw
 clear:
     ld a,(core.again)
     or a
@@ -64,13 +92,6 @@ step:
     cp 1
     jr nz,.register
     ld a,(ay.active)
-    ld b,a
-    ld a,(ay.detected)
-    and b
-    cp b
-    jr nz,.missing
-    or a
-    jr z,.missing
     cp 3
     jp nz,next_phase
     ; Check for asymmetric coupling even when both selectors echo.
@@ -79,36 +100,10 @@ step:
     ld (mask),a
     call banks
     jp next_phase
-.missing:
-    ; Capture a real failed read, or exercise the shared selector.
-    ld a,(ay.detected)
-    and 1
-    call ay.select
-    ld d,0
-    ld a,#55
-    call ay.put
-    ld a,(ay.chip)
-    xor 1
-    call ay.select
-    ld a,#aa
-    call ay.put
-    ld a,(ay.chip)
-    xor 1
-    call ay.select
-    ld e,#55
-    call compare
-    ld e,#aa
-    ld a,e
-    call ay.put
-    call compare
-    jp next_phase
 .register:
     ld a,(ay.active)
     or a
-    jr nz,.work
-    ld a,1
-    ld (phase),a
-    jp step
+    jp z,done
 .work:
     ld a,(reg)
     ld d,a
@@ -273,6 +268,11 @@ observe:
     ld c,a
     call ay.mask_for
     and c
+    jr compare_bits
+observe_raw:
+    push hl
+    push bc
+compare_bits:
     push af
     ld hl,results
     ld a,(ay.chip)

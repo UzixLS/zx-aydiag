@@ -220,13 +220,13 @@ init:
     ld (which),a
     ld a,(ay.active)
     or a
-    jp z,core.finish
+    jp z,core.unavailable
     ld a,(core.kind)
     cp 6
     jr nz,start
     ld a,(ay.active)
     cp 3
-    jp nz,core.finish
+    jp nz,core.unavailable
 start:
     call ay.silence
     ld a,(which)
@@ -356,24 +356,16 @@ draw:
     ld a,(core.finished)
     or a
     jr z,.live
+    cp core.blocked
+    jr z,.missing
     ld a,(core.repeat)
     or a
     ret nz
-    ld a,(ay.active)
-    or a
-    jr z,.missing
-    ld a,(core.kind)
-    cp 6
-    jr nz,.done
-    ld a,(ay.active)
-    cp 3
-    jr z,.done
+    TEXT 6,2,"Playback complete"
+    ret
 .missing:
     INK theme.current.warning
     TEXT 6,2,"Check device selection"
-    ret
-.done:
-    TEXT 6,2,"Playback complete"
     ret
 .live:
     TEXT 6,2,"PSG"

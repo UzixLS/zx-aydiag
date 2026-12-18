@@ -54,7 +54,9 @@ put:
 .first:
     pop af
     or (hl)
+    bit 0,(hl)
     pop hl
+    ret nz
 raw:
     push bc
     ld bc,#fffd
@@ -72,51 +74,80 @@ mute:
     call raw
     inc d
     call raw
-    ld d,7
-    ld a,#3f
-    call put
     pop de
     ret
 silence:
+    ; Zero volume also silences envelope channels. Never guess R7 to mute.
+    ld a,(scope)
+    cp 1
+    jr z,.first
     ld a,1
     call select
     call mute
+.first:
     xor a
     call select
     jp mute
 
-; Read the direction bits before changing the mixer. Never probe R14/R15.
+; The explicit TurboSound test requests both chips regardless of Device.
+; Each selector keeps the first bad transaction and all successful echoes.
+scope: db 0
+    STRUCT probe_t
+echo    byte             ; bit 0 = R0, bit 1 = R2
+reg     byte             ; #ff = no fault
+expect  byte
+actual  byte
+    ENDS
+primary: probe_t
+secondary: probe_t
+
 probe:
-    ld d,7
+    ld a,(mode)
+probe_as:
+    ld (scope),a
     xor a
     ld (shared),a
-    call select
-    call get
-    and #c0
+    ld (secondary+probe_t.echo),a
+    ld a,#ff
+    ld (secondary+probe_t.reg),a
+    call silence
+    ld ix,primary
+    call scan
     ld (direction),a
+    ld a,(scope)
+    cp 1
+    jr z,.single
     ld a,1
     call select
-    call get
-    and #c0
+    ld ix,secondary
+    call scan
     ld (direction+1),a
-    call silence
-    ld d,0
-    call .save_probe
-    ld a,(detected)
-    cp 3
-    jr z,.set
+    ld a,(primary+probe_t.echo)
+    and (ix+probe_t.echo)
+    call nz,aliases
+.single:
+    ld a,(primary+probe_t.echo)
+    or a
+    ld a,0
+    jr z,.other
+    inc a
+.other:
+    ld b,a
     ld a,(shared)
     or a
     jr nz,.set
-    ; A bad register must not hide a working chip.
-    ld d,2
-    call .save_probe
-.set:
-    ld a,(mode)
+    ld a,(secondary+probe_t.echo)
     or a
-    ld a,(detected)
+    jr z,.set
+    set 1,b
+.set:
+    ld a,b
+    ld (detected),a
+    ld a,(scope)
+    or a
+    ld a,b
     jr z,.store
-    ld a,(mode)
+    ld a,(scope)
     cp 1
     ld a,1
     jr z,.store
@@ -125,45 +156,83 @@ probe:
     ld (active),a
     jp first
 
-.save_probe:
-    xor a
-    call select
+; A valid direction has zero low bits. Return 1 to inhibit mixer writes
+; when no register echoes or R7 changes during the probe.
+scan:
+    ld (ix+probe_t.echo),0
+    ld (ix+probe_t.reg),#ff
+    ld d,7
     call get
     push af
-    ld a,1
-    call select
-    call get
-    push af
-    call .banks
-    ld a,1
-    call select
+    ld d,0
+    ld c,1
+    call echo
+    ld d,2
+    ld c,2
+    call echo
     pop af
-    call raw
-    xor a
-    call select
+    ld e,a
+    ld d,7
+    call get
+    cp e
+    jr nz,.unstable
+    ld a,(ix+probe_t.echo)
+    or a
+    jr z,.unsafe
+    ld a,e
+    and #c0
+    ret
+.unstable:
+    call remember
+.unsafe:
+    ld a,1
+    ret
+echo:
+    call get
+    push af
+    ld e,#55
+    call pattern
+    jr nz,.failed
+    ld e,#aa
+    call pattern
+    jr nz,.failed
+    ld a,(ix+probe_t.echo)
+    or c
+    ld (ix+probe_t.echo),a
+    jr .restore
+.failed:
+    call remember
+.restore:
     pop af
     jp raw
-.banks:
-    ld c,0
+pattern:
+    ld a,e
+    call raw
+    call get
+    cp e
+    ret
+remember:
+    bit 7,(ix+probe_t.reg)
+    ret z
+    ld (ix+probe_t.reg),d
+    ld (ix+probe_t.expect),e
+    ld (ix+probe_t.actual),a
+    ret
+
+; A shared register must reflect both cross-writes. Use only a register
+; that passed on both selectors, and restore both original values.
+aliases:
+    ld d,0
+    bit 0,a
+    jr nz,.save
+    ld d,2
+.save:
+    call get
+    push af
     xor a
     call select
-    call .echo
-    jr nz,.second
-    inc c
-.second:
-    ld a,1
-    call select
-    call .echo
-    jr nz,.check
-    set 1,c
-.check:
-    ld a,c
-    ld (detected),a
-    cp 3
-    ret nz
-    ; Last write to PSG2 must not alter PSG1 and vice versa.
-    xor a
-    call select
+    call get
+    push af
     ld a,#55
     call raw
     ld a,1
@@ -180,25 +249,21 @@ probe:
     call select
     call get
     cp #33
-    ret nz
+    jr nz,.restore
     ld a,b
     cp #aa
-    ret nz
+    jr nz,.restore
     ld a,1
     ld (shared),a
-    ld (detected),a
-    ret
-.echo:
-    ld a,#55
+.restore:
+    xor a
+    call select
+    pop af
     call raw
-    call get
-    cp #55
-    ret nz
-    ld a,#aa
-    call raw
-    call get
-    cp #aa
-    ret
+    ld a,1
+    call select
+    pop af
+    jp raw
 
 first:
     ld a,(active)

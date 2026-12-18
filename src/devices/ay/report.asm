@@ -52,6 +52,10 @@ draw:
     TEXT 9,2,"PSG2"
     TEXT 11,2,"+ Pass   ! Fail   - Untested"
     call counters
+    ; A configuration error can already exist before the first frame.
+    ld a,(check.badchip)
+    or a
+    call nz,failure
 update:
     ld hl,(last_types)
     ld de,(model.types)
@@ -130,7 +134,12 @@ progress:
     or a
     ret nz
     ld a,(ay.detected)
+    or a
+    ret z
     cp 3
+    jr z,passed
+    ld a,(ay.scope)
+    cp 1
     jr z,passed
     ld a,(ay.shared)
     or a

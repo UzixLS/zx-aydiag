@@ -3,7 +3,7 @@ init:
     call ay.probe
     ld a,(ay.active)
     or a
-    jp z,core.finish
+    jp z,core.unavailable
     ld a,(disk_mode)
     or a
     jr z,.embedded
@@ -131,12 +131,11 @@ draw:
     ld a,(core.finished)
     or a
     jr z,.active
+    cp core.blocked
+    jr z,.no
     ld a,(core.repeat)
     or a
     ret nz
-    ld a,(ay.active)
-    or a
-    jr z,.no
     call ay.first
     INK theme.current.empty
     ld hl,#5800+10*32
