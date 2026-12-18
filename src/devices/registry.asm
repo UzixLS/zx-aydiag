@@ -13,6 +13,7 @@
     include "dac/editor.asm"
     include "saa1099/module.asm"
     include "saa1099/editor.asm"
+    include "midi/resident.asm"
     IFDEF TEST_DEVICE
     include "tests/device.asm"
     ENDIF
@@ -23,6 +24,7 @@ registry:
     device_t ula.name,ula.tests,ula.options,core.noop,core.noop,ula.menu_ports
     device_t outputs.name,outputs.tests,outputs.options,core.noop,core.noop,outputs.menu_ports
     device_t saa.name,saa.tests,saa.options,core.noop,core.noop,saa.menu_ports
+    device_t midi_io.name,midi.tests,midi.options,midi_io.enter,playlist.home,midi.ports
     IFDEF TEST_DEVICE
     device_t dummy.name,dummy.tests,no_options,core.noop,core.noop
     ENDIF

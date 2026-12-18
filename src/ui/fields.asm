@@ -67,15 +67,16 @@ key:
     ex de,hl
     ld e,(hl) : inc hl : ld d,(hl)
     push de
-    ld de,1
-    ld a,(ix+field_t.max+1)
-    or a
-    jr z,.small
     ld e,(ix+field_t.strides)
     ld d,(ix+field_t.strides+1)
     ld a,d
     or e
     jr nz,.stride
+    ; A small numeric field can also opt in with an explicit stride table.
+    ld e,1
+    ld a,(ix+field_t.max+1)
+    or a
+    jr z,.small
     ld de,increments
 .stride:
     ld a,(step_size)

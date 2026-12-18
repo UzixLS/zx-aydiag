@@ -113,10 +113,14 @@ refresh:
     ret
 finish:
     call stop
+; A test whose final I/O can fail may run stop first and then choose
+; one of these two transitions without calling its stop handler twice.
+completed:
     ld a,1
     jr finish_state
 unavailable:
     call stop
+failed:
     ld a,blocked
 finish_state:
     ld (finished),a

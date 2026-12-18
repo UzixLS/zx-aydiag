@@ -5,6 +5,7 @@
 *.etc binary
 *.wav binary
 *.mod binary
+*.mid binary
 *.bin binary
 *.tap binary
 *.trd binary

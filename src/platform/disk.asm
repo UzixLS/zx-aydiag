@@ -92,45 +92,7 @@ cursor:
 read:
     ld hl,#c000
 read_to:
-    ; TR-DOS may enable interrupts between sectors. Its IM1 stub is
-    ; inside the disk ROM. Fetching our IM2 handler would page it out.
-    di
-    im 1
-    ld (.buffer+1),hl
-    ld c,5
-    ld iy,#5c3a
-    ld (iy),#ff
-    ld a,#c9
-    ld (#5cc2),a
-    ld a,#83
-    ld (#5cc8),a
-    xor a
-    ld (#5d0f),a
-    ld (#5d10),a
-    ld (#5c12),a
-    ld hl,(#5c3d)
-    ld (.err_sp+1),hl
-    ld (.stack+1),sp
-    ld hl,.error
-    push hl
-    ld (#5c3d),sp
-.buffer:
-    ld hl,#c000
-    call #3d13
-    di
-    ld a,(#5d0f)
-    jr .done
-.error:
-    di
-    ld a,#ff
-    ld (#5c3a),a
-.done:
-.stack:
-    ld sp,0
-.err_sp:
-    ld hl,0
-    ld (#5c3d),hl
-    or a
+    include "read_sectors.inc"
     ld a,high vectors
     ld i,a
     im 2
@@ -269,9 +231,9 @@ filtered:
     ld a,1
     ld (valid),a
     jp exit_load
-; File data occupies banks 0/4 only. Index 2 selects the MOD player.
+; File data occupies banks 0/4. Indices 2 and 3 select MOD and MIDI code.
 bank: db 0
-banks: db #10,#14,#16
+banks: db #10,#14,#16,#11
 home:
     ld a,(bank)
     or a

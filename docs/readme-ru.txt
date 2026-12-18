@@ -104,3 +104,20 @@ Music test        E-Tracker на 6 каналов.
   Шкалы слева и справа - уровни 0-F.
   T - тон, N - шум.
 Register editor   Запись в 21 регистр.
+
+MIDI OUT
+Device  128 std, TS chip 1 или 2, ShamaZX.
+Sound test   Гамма, сила удара, панорама
+  и плавное изменение высоты ноты.
+Channel test По 4 ноты на канал.
+  На канале 10 должны звучать ударные.
+Music test   Сначала шлёт System Reset.
+  .MID тип 0, PPQN, до 32 КБ.
+  O/P меняют трек. Шкалы - Velocity.
+Manual control
+  ENTER шлёт Program, CC value или bend.
+  На Note и Velocity включает и глушит
+  ноту. Panic глушит все 16 каналов.
+Piano   A S D F G H J K - белые клавиши.
+  W E T Y U - чёрные. O/P меняют октаву.
+  ENTER - Panic. SPACE - стоп и выход.

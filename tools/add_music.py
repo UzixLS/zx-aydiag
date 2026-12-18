@@ -36,9 +36,84 @@ def check_mod(data):
                 raise ValueError(f'{where} uses unsupported effect {effect:X}{param:02X}')
 
 
+def midi_events(data):
+    """Validate a Type 0 SMF and yield (time in microseconds, wire message).
+
+    Keep time as an integer numerator until the final division. The empty
+    message is End of Track, which may have its own nonzero delta.
+    """
+    if len(data) < 22 or data[:12] != b'MThd\0\0\0\6\0\0\0\1':
+        raise ValueError('Expected an SMF type 0 MIDI file with one track')
+    ppqn, tag, length = struct.unpack_from('>H4sI', data, 12)
+    if not 0 < ppqn < 32768 or tag != b'MTrk' or length != len(data)-22:
+        raise ValueError('Expected PPQN timing and one complete MIDI track')
+    pos = 22
+
+    def take(size):
+        nonlocal pos
+        start = pos
+        pos += size
+        if pos > len(data):
+            raise ValueError('Truncated MIDI event')
+        return data[start:pos]
+
+    def vlq():
+        value = 0
+        for _ in range(4):
+            byte = take(1)[0]
+            value = (value << 7) | (byte & 127)
+            if byte < 128:
+                return value
+        raise ValueError('MIDI variable-length quantity exceeds four bytes')
+
+    status = ticks_us = 0
+    tempo = 500000
+    exclusive = False
+    while True:
+        ticks_us += vlq() * tempo
+        first = take(1)[0]
+        if first >= 128:
+            status = first
+        elif not status:
+            raise ValueError('MIDI data without running status')
+        else:
+            pos -= 1
+        if status == 0xff:
+            kind = take(1)[0]
+            payload = take(vlq())
+            if kind >= 128:
+                raise ValueError('Invalid MIDI meta event')
+            if kind == 0x2f:
+                if payload or pos != len(data) or exclusive:
+                    raise ValueError('Invalid MIDI end of track')
+                yield ticks_us // ppqn, b''
+                return
+            if kind == 0x51:
+                if len(payload) != 3 or not any(payload):
+                    raise ValueError('Invalid MIDI tempo')
+                tempo = int.from_bytes(payload, 'big')
+            status = 0
+            continue
+        if status in (0xf0, 0xf7):
+            if status == 0xf0 and exclusive:
+                raise ValueError('Nested MIDI SysEx')
+            payload = take(vlq())
+            message = (b'\xf0' if status == 0xf0 else b'') + payload
+            exclusive = (exclusive or status == 0xf0) and 0xf7 not in payload
+            status = 0
+        else:
+            if status >= 0xf0 or exclusive:
+                raise ValueError('Invalid MIDI channel event')
+            payload = take(1 if status >> 4 in (12, 13) else 2)
+            if any(value > 127 for value in payload):
+                raise ValueError('Invalid MIDI data byte')
+            message = bytes([status]) + payload
+        yield ticks_us // ppqn, message
+
+
 def classify(path, data):
     extension = path.suffix.lower()
-    maximum = 32768 if extension in ('.wav', '.mod') else 16384
+    maximum = 32768 if extension in ('.wav', '.mod', '.mid') else 16384
     if not 0 < len(data) <= maximum:
         raise ValueError(f'{path} must contain 1..{maximum} bytes')
     if extension in ('.pt3', '.02ts', '.ts') and len(data) > 201:
@@ -54,6 +129,10 @@ def classify(path, data):
     elif extension in ('.rtttl', '.rttl', '.rtt', '.txt') and len(data) < 16384:
         if data.isascii() and data.count(b':') == 2:
             return 'RTT'
+    elif extension == '.mid':
+        for _ in midi_events(data):
+            pass
+        return 'MID'
     elif extension == '.mod':
         check_mod(data)
         return 'MOD'

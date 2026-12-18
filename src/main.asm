@@ -132,7 +132,31 @@ mod_end:
 embedded:
     incbin "res/music/paso.mod"
 embedded_size equ $-embedded
-    assert embedded_size <= #4000
+    ; SAVETAP needs a nonzero trailer. The MIDI cache reads whole pages.
+    db #ff
+    align 256
+midi_tail:
+    incbin "res/music/blues2.mid",#4000
+midi_size equ #4000+$-midi_tail
+    assert $ < #10000
     IFNDEF TEST_DEVICE
     export embedded_size
+    export midi_tail
+    ENDIF
+
+    page 3
+    org #c000
+    incbin "res/music/blues2.mid",0,#4000
+
+    page 1
+    org #c000
+midi_image:
+    include "devices/midi/module.asm"
+midi_end:
+    display "MIDI end ",$
+    assert $ < #10000
+    IFDEF TEST_DEVICE
+    savebin "test-midi.bin",midi_image,midi_end-midi_image
+    ELSE
+    savebin "midi.bin",midi_image,midi_end-midi_image
     ENDIF

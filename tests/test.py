@@ -4,6 +4,9 @@ from machine import BUILD, Root, Spectrum, saa_writes
 from editors import saa_editor, dac_editor, ula_editor
 from dac_music import standalone_mod, multichannel_wav, wav_disk
 from mod_music import mod_music, mod_files
+from midi import (midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_manual,
+                  midi_shutdown_errors,
+                  midi_piano, midi_songs, midi_events_test, midi_bad_files)
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
 from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
@@ -50,6 +53,54 @@ def disk_help():
             z.press(' ')
 
 
+def boot_read_errors(disk, basic, sector):
+    """Fail either block of boot.B, then let the user retry from its start."""
+    class FailedRead(Spectrum):
+        def write_port(self, r, port, value, offset):
+            if port & 255 == 0x37:
+                self.reads.append((self.mem[0x5b5c], r[4]*16+r[5]))
+                if len(self.reads) == fail:
+                    # A partial read can advance the next-sector cursor.
+                    self.place(0x5cf4, bytes([7,9]))
+                    if trap:
+                        # The TR-DOS/BASIC error path unwinds to ERR_SP.
+                        self.mem.roms[1][0x3d15:0x3d1a] = bytes.fromhex('ED 7B 3D 5C C9')
+                    else:
+                        self.mem[0x5d0f] = 4
+                    return
+                assert not self.mem[0x5d0f]
+            super().write_port(r, port, value, offset)
+
+        def read_port(self, r, port):
+            if port == 0xbffe and len(self.reads) == fail:
+                assert 'Disk error' in self.screen() and 'ENTER' in self.screen()
+                self.polls += 1
+                assert self.polls <= 3
+                self.mem.roms[1][0x3d15] = 0xc9
+                # Ignore Enter held from BASIC until it is released.
+                if self.polls in (1, 3):
+                    return 0xfe
+            return super().read_port(r, port)
+
+    for fail in (1, 2):
+        for trap in (False, True):
+            z = FailedRead(load=False)
+            z.mount(disk)
+            z.reads, z.polls = [], 0
+            z.place(0x5d3b, basic)
+            z.place(0x5c3d, bytes([0x42,0x5e]))
+            z.place(0x5cf4, bytes([sector%16,sector//16]))
+            z.r[24] = int.from_bytes(basic[19:21], 'little')
+            z.until('core.loop')
+            assert z.polls == 3 and len(z.reads) == fail+2
+            assert z.reads[-2] == (0x16,sector) and z.reads[-1][0] == 0x11
+            assert bytes(z.mem[0x5c3d:0x5c3f]) == bytes([0x42,0x5e])
+            assert z.val('disk_mode') and 'MIDI OUT' in z.screen()
+            z.choose(Root.MIDI)
+            z.choose(2)
+            assert 'BLUES2.MID' in z.screen() and z.val('playlist.valid')
+
+
 def boot():
     # Simulate the tape load with the 128 ROM, including the BASIC autostart.
     ref = Spectrum()
@@ -66,12 +117,23 @@ def boot():
         ram = snapshot.ram(-1)
         for bank in range(8):
             z.mem.banks[bank][:] = bytes(ram[bank*16384:(bank+1)*16384])
-        for bank,asset in [(4,BUILD.parent/'res/music/paso.mod'), (6,BUILD/'mod.bin')]:
+        for bank,asset in [(4,BUILD.parent/'res/music/paso.mod'), (6,BUILD/'mod.bin'),
+                           (1,BUILD/'midi.bin')]:
             data = asset.read_bytes()
             assert bytes(z.mem.banks[bank][:len(data)]) == data
+        song = (BUILD.parent/'res/music/blues2.mid').read_bytes()
+        assert bytes(z.mem.banks[3]) == song[:16384]
+        tail = z.labels['midi_tail'] - 0xc000
+        assert tail % 256 == 0 and tail > z.labels['embedded_size']
+        assert bytes(z.mem.banks[4][tail:tail+len(song)-16384]) == song[16384:]
         z.r[24] = pc
         z.until('core.loop')
         assert z.screen() == ref.screen() and z.mem[0xc000:end] == ref.mem[0xc000:end]
+        z.choose(Root.MIDI)
+        z.choose(2)
+        assert 'Blues2' in z.screen() and z.val('smf.position',2) > 22
+        z.press(' ')
+        z.press(' ')
 
         for profile in (0,4,6):
             z.dac_menu(profile)
@@ -98,6 +160,7 @@ def boot():
     z = Spectrum(load=False)
     z.place(0x5d3b, basic)
     sector = (offset+size+255)//256
+    boot_read_errors(disk, basic, sector)
     z.place(0x5cf4, [sector%16,sector//16])
     z.r[24] = int.from_bytes(basic[19:21], 'little')
     assert z.r[24] == 0x5d3b+basic.index(0xf3)
@@ -116,6 +179,13 @@ def boot():
     assert z.screen() == ref.screen() and z.val('disk_mode') == 1
     player = (BUILD/'mod.bin').read_bytes()
     assert bytes(z.mem.banks[6][:len(player)]) == player
+    midi = (BUILD/'midi.bin').read_bytes()
+    assert bytes(z.mem.banks[1][:len(midi)]) == midi
+    z.choose(Root.MIDI)
+    z.choose(2)
+    assert 'BLUES2.MID' in z.screen() and z.val('playlist.valid')
+    z.press(' ')
+    z.press(' ')
     z.dac_menu(0)
     z.choose(1)
     z.frame()
@@ -164,7 +234,7 @@ def navigation():
         z.press(up)
         z.press(act)
         assert z.val('theme.index') == 1 and z.val('core.selected') == Root.THEME
-        assert 'NIGHT' in z.screen() and z.mem[0x5800+10*32+2] == 0x28
+        assert 'NIGHT' in z.screen() and z.mem[0x5800+11*32+2] == 0x28
         z.press(left)
         z.press(act)
         assert z.val('core.state') == 1
@@ -181,7 +251,7 @@ def navigation():
     z.press('^ ')
     assert z.val('core.state') == 0
     z = Spectrum(binary='test')
-    dummy = 4  # Extra registry entry before the root options.
+    dummy = Root.MIDI + 1  # Extra registry entry before the root options.
     z.choose(dummy)
     assert 'Ports' not in z.screen()
     z.press("P")
@@ -1288,7 +1358,7 @@ def menu_ports():
 def device_selection():
     z = Spectrum()
     assert z.screen().count('Beeper / Tape Out') == 1
-    assert z.val('core.split') == 4
+    assert z.val('core.split') == 5
     z.choose(Root.ULA)
     assert 'Device          Beeper' in z.screen()
     z.out.clear()
@@ -1451,6 +1521,9 @@ if __name__ == '__main__':
     for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
                   probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe,
                   saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, saa_meters, etracker_groups,
+                  midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_manual,
+                  midi_shutdown_errors,
+                  midi_piano, midi_songs, midi_events_test, midi_bad_files,
                   playlists, disk_tracks, track_names, pcm_banks, standalone_mod, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):

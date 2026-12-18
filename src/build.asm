@@ -19,6 +19,19 @@ music_tail:
     incbin "res/music/paso.mod"
     assert $ == #c000+embedded_size
     db #ff
+    assert $ <= midi_tail
+    org midi_tail
+    incbin "res/music/blues2.mid",#4000
+    db #ff
+    assert $ <= #10000
+    page 3
+    org #c000
+    incbin "res/music/blues2.mid",0,#4000
+    page 1
+    org #c000
+    incbin "build/midi.bin"
+midi_end:
+    db #ff
     assert $ <= #10000
     page 6
     org #c000
@@ -59,25 +72,89 @@ boot:
     db ":",#ea
 .enter:
     di
-    im 1
     ld sp,ramtop
+    ; A failed read can advance the TR-DOS cursor. Retry both blocks
+    ; from the sector following the BASIC loader, even after a partial read.
+    ld de,(#5cf4)
+.retry:
+    push de
     ld a,#16
     ld (#5b5c),a
     ld bc,#7ffd
     out (c),a
     ld hl,begin
+    ld b,(disk_end-begin+255)/256
+    call .read
+    jr nz,.failed
+    ld a,#11
+    ld (#5b5c),a
+    ld bc,#7ffd
+    out (c),a
+    ld hl,#c000
     ld de,(#5cf4)
-    ld bc,(((disk_end-begin+255)/256)<<8)+5
-    call #3d13
+    ld b,(midi_end-#c000+255)/256
+    call .read
+    jr nz,.failed
+    pop de
     ld a,1
     ld (disk_mode),a
     jp main
+
+.failed:
+    ; Neither block is trusted yet. Draw directly from the 48K ROM font.
+    ld de,.message
+    ld c,4
+.letter:
+    ld a,(de)
+    inc de
+    ld l,a
+    ld h,0
+    add hl,hl : add hl,hl : add hl,hl
+    ld a,h
+    add a,#3c
+    ld h,a
+    ld b,#40
+.line:
+    ld a,(hl)
+    ld (bc),a
+    inc hl
+    inc b
+    bit 3,b
+    jr z,.line
+    ld b,#58
+    ld a,#17
+    ld (bc),a
+    inc c
+    ld a,c
+    cp 4+.message_end-.message
+    jr c,.letter
+.release:
+    ld a,#bf
+    in a,(#fe)
+    rra
+    jr nc,.release
+.wait:
+    ld a,#bf
+    in a,(#fe)
+    rra
+    jr c,.wait
+    pop de
+    jp .retry
+.message:
+    db "Disk error   ENTER Retry"
+.message_end:
+.read:
+    include "platform/read_sectors.inc"
+    ret
     db #0d
 .end:
     assert ramtop-boot.end > 256
+    assert boot.end-boot+4 <= 256  ; boot.B and its autostart trailer
     emptytrd "main.trd","AYDIAG"
     savetrd "main.trd","boot.B",boot,boot.end-boot,10
     savetrd "main.trd",&"boot.B",begin,disk_end-begin
+    page 1
+    savetrd "main.trd",&"boot.B",#c000,midi_end-#c000
     page 0
     savetrd "main.trd","LYRAII8.PT3",#c000,dual_song-#c000  ; trdext3-ok
     savetrd "main.trd","LYRA8MIX.TS",dual_song,saa_song-dual_song  ; trdext3-ok
@@ -89,6 +166,14 @@ boot:
     incbin "res/music/toxic.mod"
     assert $ <= 32768
     savetrd "main.trd","TOXIC.MOD",0,$  ; trdext3-ok
+    org 0
+    incbin "res/music/blues2.mid"
+    assert $ <= 32768
+    savetrd "main.trd","BLUES2.MID",0,$  ; trdext3-ok
+    org 0
+    incbin "res/music/canyon.mid"
+    assert $ <= 32768
+    savetrd "main.trd","CANYON.MID",0,$  ; trdext3-ok
 
     ; Text viewers use the three-letter extension, TR-DOS CAT shows .T.
     org 0

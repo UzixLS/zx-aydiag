@@ -16,7 +16,7 @@ MASKS = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255]
 
 
 class Root:
-    AY, ULA, DAC, SAA, THEME, EXIT = range(6)
+    AY, ULA, DAC, SAA, MIDI, THEME, EXIT = range(7)
 
 
 class Spectrum:
@@ -46,6 +46,13 @@ class Spectrum:
             self.mem.banks[4][:len(score)] = score
             player = (BUILD / 'mod.bin').read_bytes()
             self.mem.banks[6][:len(player)] = player
+            midi = 'midi.bin' if binary == 'main' else 'test-midi.bin'
+            player = (BUILD / midi).read_bytes()
+            self.mem.banks[1][:len(player)] = player
+            song = Path('res/music/blues2.mid').read_bytes()
+            self.mem.banks[3][:] = song[:16384]
+            tail = self.labels['midi_tail'] - 0xc000
+            self.mem.banks[4][tail:tail+len(song)-16384] = song[16384:]
             self.r[24] = self.labels['main']
             self.until('core.loop')
 
@@ -83,6 +90,8 @@ class Spectrum:
             pos = (r[4]*16+r[5])*256
             assert 0 < r[2] <= 110 and addr + r[2]*256 <= 65536
             self.place(addr, self.disk[pos:pos+r[2]*256])
+            track, sector = divmod(pos//256 + r[2], 16)
+            self.place(0x5cf4, bytes([sector, track]))
             return
         self.out.append((r[25]+offset, port, value))
         if port == 0x7ffd:

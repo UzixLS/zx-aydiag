@@ -104,3 +104,19 @@ Music test        Six-channel E-Tracker.
   Left/right bars show levels 0-F.
   T marks tone, N marks noise.
 Register editor   Write 21 registers.
+
+MIDI OUT
+Device  128 std, TS chip 1 or 2, ShamaZX.
+Sound test   Scale, velocity, pan, bend.
+Channel test Four notes per channel.
+  Listen for drums on channel 10.
+Music test   Sends System Reset first.
+  .MID type 0, PPQN, up to 32 KB.
+  O/P changes track. Bars show velocity.
+Manual control
+  ENTER sends Program, CC value or bend.
+  On Note or Velocity it toggles a note.
+  Panic silences all 16 channels.
+Piano   A S D F G H J K are white keys.
+  W E T Y U are black. O/P sets octave.
+  ENTER Panic. SPACE releases and exits.
