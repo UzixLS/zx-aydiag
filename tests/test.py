@@ -654,7 +654,7 @@ def pt3_contexts():
 def saa():
     # The same Z80 player must drive both interfaces, including the TRD path.
     for pro in (False,True):
-        z = Spectrum(tsfm_pro=True)
+        z = Spectrum(tsfm_pro=pro)
         if pro:
             z.mount((BUILD/'main.trd').read_bytes())
             z.mem[z.labels['disk_mode']] = 1
@@ -713,18 +713,18 @@ def saa():
         z.choose(2)
         z.press(' ')
         saa_writes(z,pro)
+        z.option(1)  # Repeat starts a fresh SAA session on each pass.
+        z.out.clear()
+        z.choose(1)
+        finish(z,510)
+        saa_writes(z,pro)
+        z.out.clear()
+        z.frame()
+        assert z.saa_selected == pro
+        z.press(' ')
+        saa_writes(z,pro)
+        z.option(1)
         if pro:
-            z.option(1)  # Repeat reclaims the chip on the next pass.
-            z.out.clear()
-            z.choose(1)
-            finish(z,510)
-            saa_writes(z,pro)
-            z.out.clear()
-            z.frame()
-            assert z.saa_selected
-            z.press(' ')
-            saa_writes(z,pro)
-            z.option(1)
             z.out.clear()
             z.option()
             assert 'Ports           #01FF #00FF' in z.screen() and not z.out

@@ -20,7 +20,7 @@ def enter_byte(z, value):
 def saa_editor():
     regs = [*range(6), *range(8,14), 16,17,18,20,21,22,24,25,28]
     for pro in (False, True):
-        z = Spectrum(tsfm_pro=True)
+        z = Spectrum(tsfm_pro=pro)
         if pro:
             z.choose(Root.THEME)
         z.choose(Root.SAA)

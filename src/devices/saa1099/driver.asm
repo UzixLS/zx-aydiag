@@ -21,17 +21,14 @@ put:
     out (c),a
     ret
 
-; The TSFM Pro uses bit 3 of its #Fx configuration latch. Claim the AY
-; ports only while accessing SAA. Keep SAA selected across notes and frames.
+; Clear bit 3 once per session. TSFM Pro routes the AY ports to SAA,
+; while ZX-MultiSound starts the clock and keeps the SAM ports.
 prepare:
     ld a,(active)
     or a
     jr nz,mute
     inc a
     ld (active),a
-    ld a,(device)
-    or a
-    jr z,mute
     ld bc,#fffd
     ld a,#f7
     out (c),a
@@ -58,11 +55,8 @@ stop:
     call mute
     xor a
     ld (active),a
-    ld a,(device)
-    or a
-    ret z
     ld bc,#fffd
-    out (c),b                   ; #FF restores PSG 1, FM disabled
+    out (c),b                   ; #FF releases TSFM Pro or stops the SAM clock
     ret
 
 ; HL points to R19h in a register image. Skip the unused address ranges.

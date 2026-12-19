@@ -96,6 +96,9 @@ Register editor   Задаёт код каждого ЦАП.
 
 SAA1099
 В Device выберите SAM #xxFF или TSFM Pro.
+Для ZX-MultiSound оставьте SAM #xxFF.
+Тактирование включается автоматически
+через #FFFD и отключается при остановке.
 Signal generator  Тон и шум на A-F.
   Громкость слева и справа раздельная.
 Sound test        Каждый из шести каналов

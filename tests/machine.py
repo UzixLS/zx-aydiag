@@ -163,9 +163,9 @@ def saa_writes(z, pro):
     """Decode one complete SAA session including selection and mute."""
     addr, data = (0xfffd,0xbffd) if pro else (0x01ff,0x00ff)
     trace = [(p,v) for _,p,v in z.out if p != 0x7ffd]
-    if pro:
-        assert trace[0] == (addr,0xf7) and trace[-1] == (addr,0xff)
-        trace = trace[1:-1]
+    # Both interfaces use #FFFD for control, only TSFM Pro uses it for addresses.
+    assert trace[0] == (0xfffd,0xf7) and trace[-1] == (0xfffd,0xff)
+    trace = trace[1:-1]
     assert len(trace)%2 == 0
     assert all(p == (data if i%2 else addr) for i,(p,v) in enumerate(trace))
     writes = [(a[1],b[1]) for a,b in zip(trace[::2],trace[1::2])]

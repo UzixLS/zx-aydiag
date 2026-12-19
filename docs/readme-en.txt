@@ -96,6 +96,9 @@ Register editor   Set each DAC code.
 
 SAA1099
 Select SAM #xxFF or TSFM Pro in Device.
+For ZX-MultiSound keep SAM #xxFF.
+AYDiag starts the clock via #FFFD
+and turns it off when the test stops.
 Signal generator  Tone/noise on A-F.
   Set left and right levels separately.
 Sound test        Left then right on
