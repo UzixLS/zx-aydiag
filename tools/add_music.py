@@ -127,7 +127,9 @@ def classify(path, data):
     elif extension in ('.saa', '.etc') and data[10:18] == b'ETracker':
         return 'ETC'
     elif extension in ('.rtttl', '.rttl', '.rtt', '.txt') and len(data) < 16384:
-        if data.isascii() and data.count(b':') == 2:
+        # The player skips the title before parsing ASCII settings and notes.
+        title, _, score = data.partition(b':')
+        if b'\0' not in title and score.isascii() and score.count(b':') == 1:
             return 'RTT'
     elif extension == '.mid':
         for _ in midi_events(data):

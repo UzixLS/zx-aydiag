@@ -159,7 +159,11 @@ boot:
     savetrd "main.trd","LYRAII8.PT3",#c000,dual_song-#c000  ; trdext3-ok
     savetrd "main.trd","LYRA8MIX.TS",dual_song,saa_song-dual_song  ; trdext3-ok
     savetrd "main.trd","AGAIN.ETC",saa_song,bp_song-saa_song  ; trdext3-ok
-    savetrd "main.trd","ENTERTNR.RTT",bp_song,bp_end-bp_song-1  ; trdext3-ok
+    savetrd "main.trd","GRAVITY.RTT",bp_song,bp_end-bp_song-1  ; trdext3-ok
+    org 0
+    incbin "res/music/toccata-no-24-in-d-minor.rtttl"
+    assert $ < 16384
+    savetrd "main.trd","TOCCATA.RTT",0,$  ; trdext3-ok
     page 4
     savetrd "main.trd","PASO.MOD",#c000,embedded_size  ; trdext3-ok
     org 0

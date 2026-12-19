@@ -43,8 +43,30 @@ pin:
     jp ui.nibble
 
 music_draw:
-    call rtttl.draw
+    call playlist.draw
     ATXY 4,2
+    call output
+    TEXT 6,2,"RTTTL"
+    INK theme.current.value
+    ld de,(rtttl.title)
+    ATXY 8,2
+    ld b,28
+    ld a,(playlist.valid)
+    or a
+    jr z,.pad
+.loop:
+    ld a,(de)
+    cp ':'
+    jr z,.pad
+    inc de
+    call ui.char
+    djnz .loop
+    ret
+.pad:
+    ld a,' '
+    call ui.char
+    djnz .pad
+    ret
 output:
     INK theme.current.title
     ld a,(device)

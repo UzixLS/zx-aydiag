@@ -3,6 +3,7 @@ import sys
 from machine import BUILD, Root, Spectrum, saa_writes
 from editors import saa_editor, dac_editor, ula_editor
 from dac_music import standalone_mod, multichannel_wav, wav_disk
+from rtttl import GRAVITY, rtttl_pitch, rtttl_songs, rtttl_files
 from mod_music import mod_music, mod_files
 from midi import (midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_manual,
                   midi_shutdown_errors,
@@ -839,7 +840,7 @@ def etracker_groups():
 
 
 def playlists():
-    for device, test, entry in [(Root.ULA,2,b'ENTERTNRRTT'),(Root.DAC,1,b'MONO    WAV'),(Root.SAA,2,b'AGAIN   ETC')]:
+    for device, test, entry in [(Root.ULA,2,b'GRAVITY RTT'),(Root.DAC,1,b'MONO    WAV'),(Root.SAA,2,b'AGAIN   ETC')]:
         z = Spectrum()
         z.mount(wav_disk())
         z.mem[z.labels['disk_mode']] = 1
@@ -850,7 +851,7 @@ def playlists():
         z.disk[slot:slot+8] = b'New song'
         z.out.clear()
         z.choose(test)
-        assert z.val('playlist.valid') and z.val('playlist.count') == 2
+        assert z.val('playlist.valid') and z.val('playlist.count') == (3 if device == Root.ULA else 2)
         if device == Root.DAC:
             z.frame()
             samples = [e for e in z.out if e[1]==0xfffb]
@@ -860,7 +861,7 @@ def playlists():
             assert samples[-1][2] == 128
             assert [v for _,p,v in z.out if p==0x7ffd] == [20,16]*2
             assert z.val('core.finished')
-        z.press('P')
+        z.press('O')  # Wrap to the appended entry.
         assert 'New song.'+entry[8:].decode() in z.screen()
         assert z.val('playlist.valid')
         z.press(' ')
@@ -868,7 +869,7 @@ def playlists():
     z = Spectrum()
     z.mount((BUILD/'main.trd').read_bytes())
     z.mem[z.labels['disk_mode']] = 1
-    i = z.disk.index(b'ENTERTNRRTT',0,2048)
+    i = z.disk.index(b'GRAVITY RTT',0,2048)
     start = (z.disk[i+15]*16+z.disk[i+14])*256
     tune = b'test:d=4,o=5,b=120:a4,8p,8c#6.,16d.6'
     z.disk[start:start+len(tune)+1] = tune + bytes([0])
@@ -893,11 +894,11 @@ def disk_tracks():
     sys.path.insert(0, 'tools')
     from add_music import add_tracks
     music = BUILD.parent/'res'/'music'
-    files = [music/f for f in ('lyraii8.pt3','lyra8mix.pt3','again.etc','mountain.rtttl')]
-    files.append(BUILD/'mono.wav')
+    files = [music/f for f in ('lyraii8.pt3','lyra8mix.pt3','again.etc')]
+    files.extend([GRAVITY, BUILD/'mono.wav'])
     disk, names = add_tracks(wav_disk(), files)
-    assert names == ['LYRAII-2.PT3','LYRA8M-2.TS','AGAIN-2.ETC','MOUNTAIN.RTT','MONO-2.WAV']
-    original = [b'LYRAII8 PT3',b'LYRA8MIXTS ',b'AGAIN   ETC',b'ENTERTNRRTT',b'MONO    WAV']
+    assert names == ['LYRAII-2.PT3','LYRA8M-2.TS','AGAIN-2.ETC','GRAVITY-.RTT','MONO-2.WAV']
+    original = [b'LYRAII8 PT3',b'LYRA8MIXTS ',b'AGAIN   ETC',b'GRAVITY RTT',b'MONO    WAV']
     for i, (device, kind) in enumerate([(Root.AY,9),(Root.AY,9),(Root.SAA,2),(Root.ULA,2),(Root.DAC,1)]):
         z = Spectrum(1 if i==0 else 2)
         z.mount(disk)
@@ -909,7 +910,7 @@ def disk_tracks():
         z.choose(device)
         z.choose(kind)
         assert not z.val('playlist.valid') and 'Invalid file' in z.screen()
-        z.press('P')
+        z.press('O')
         assert z.val('playlist.valid') and names[i] in z.screen()
         part = files[i].read_bytes()[:16384]
         assert bytes(z.mem[0xc000:0xc000+len(part)]) == part
@@ -923,7 +924,7 @@ def track_names():
     # Long names, spaces, repeated imports and collisions with READMEEN.TXT
     # as seen by TR-DOS CAT (eight characters plus one type byte).
     tracks = []
-    for name,source in [('My tune.RTT','mountain.rtttl'),('ReadMeEN.pt3','lyra8mix.pt3'),
+    for name,source in [('My tune.RTT',GRAVITY.name),('ReadMeEN.pt3','lyra8mix.pt3'),
                         ('Test.mix.saa','again.etc'),('Pleasure_to_paso.mod','paso.mod')]:
         path = BUILD/name
         path.write_bytes((music/source).read_bytes())
@@ -1268,54 +1269,6 @@ def response_validation():
         assert np.allclose([r[1] for r in rows],values,atol=.2)
 
 
-def rtttl_pitch():
-    # The first D5 in the user's Entertainer.txt. Count transitions at the
-    # actual ULA port with Enter held, then with an unbound key and CS.
-    for frame, clock in [(69888,3500000),(70908,3546900),(71680,3584000)]:
-        for key in ('!', 'K', '^'):
-            z = Spectrum(period=frame)
-            z.choose(Root.ULA)
-            z.press('A')
-            z.press('A')
-            z.frame('!')
-            assert z.val('synth.actual',2) == 587
-            duration = z.val('synth.duration',2)
-            z.out.clear()
-            for i in range(20):
-                z.frame(key)
-                if z.val('synth.actual',2) != 587:
-                    break
-            assert z.val('synth.actual',2) == 622
-            assert duration == len(z.out)
-            edges = [i for i in range(1,len(z.out)) if not z.out[i-1][2]&16 and z.out[i][2]&16]
-            assert abs((len(edges)-1)*clock/(250*(edges[-1]-edges[0]))-587.33)<1
-            z.frame()
-            z.press(' ')
-            assert z.val('core.state')==1 and not z.val('synth.running')
-
-
-    # Check every note against equal temperament, from actual OUT times.
-    notes = [74,75,76,84,76,84,76,84,84,86,87,88,84,86,88,83,86,84,None,
-             74,75,76,84,76,84,76,84,None,81,79,78,81,84,88,86,84,81,86]
-    for disk in (False, True):
-        z = Spectrum(period=71680)
-        if disk:
-            z.mount((BUILD/'main.trd').read_bytes())
-            z.mem[z.labels['disk_mode']] = 1
-        z.choose(Root.ULA)
-        z.choose(2)
-        for midi in notes:
-            z.out.clear()
-            z.frame()
-            stamps = [b[0] for a,b in zip(z.out,z.out[1:]) if b[2]&16 and not a[2]&16]
-            if midi is None:
-                assert not stamps
-            else:
-                hz = (len(stamps)-1)*3584000/(stamps[-1]-stamps[0])
-                assert abs(hz-440*2**((midi-69)/12)) < 1
-        assert z.val('core.finished') and z.out[-1][2] == 7
-
-
 def cadence(trace, cycles=250):
     assert len(trace) >= 250
     assert {b[0]-a[0] for a,b in zip(trace,trace[1:])} == {cycles}
@@ -1418,9 +1371,9 @@ def ula():
                 if kind == 1:
                     assert finish(z,30) == 16
                 else:
-                    assert 'Entertainer' in z.screen()
-                    assert z.val('synth.actual',2) == 587
-                    assert finish(z,140) > 30
+                    assert 'GravityFallsArepeggios' in z.screen()
+                    assert z.val('synth.actual',2) == 349
+                    assert finish(z,220) == 211
                 assert z.out[-1][2] == border
                 z.press(' ')
 
@@ -1525,7 +1478,8 @@ if __name__ == '__main__':
                   midi_shutdown_errors,
                   midi_piano, midi_songs, midi_events_test, midi_bad_files,
                   playlists, disk_tracks, track_names, pcm_banks, standalone_mod, multichannel_wav, mod_music, mod_files,
-                  sweep_controls, response, response_validation, rtttl_pitch, menu_ports, device_selection, ula,
+                  sweep_controls, response, response_validation, rtttl_pitch, rtttl_songs, rtttl_files,
+                  menu_ports, device_selection, ula,
                   dac, gs_covox, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

@@ -87,7 +87,7 @@ dual_song:
 saa_song:
     incbin "res/music/again.etc"
 bp_song:
-    incbin "res/music/entertainer.rtttl"
+    incbin "res/music/gravity-falls-2-2-arepeggios.rtttl"
     db 0
 bp_end:
 music_end:
