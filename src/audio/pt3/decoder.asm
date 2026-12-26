@@ -37,7 +37,7 @@
 ;into RAM or INIT subroutine was not called before.
 
 ;Call MUTE or INIT one more time to mute sound after stopping
-;playing 
+;playing
 
 ;	ORG $C000
 
@@ -434,7 +434,7 @@ PD_VOL:
 	RLCA
 	LD (IX-12+CHP_Volume),A
 	JR PD_LP2
-	
+
 PD_EOff:
 	LD (IX-12+CHP_Env_En),A
 	LD (IX-12+CHP_PsInOr),A
@@ -514,7 +514,7 @@ PD_NOIS:
 PD_REL:
 	RES 0,(IX-12+CHP_Flags)
 	JR PD_RES
-	
+
 PD_NOTE:
 	LD (IX-12+CHP_Note),A
 	SET 0,(IX-12+CHP_Flags)
@@ -678,7 +678,7 @@ C_DELAY:
 	INC BC
 	LD (Delay),A
 	RET
-	
+
 SETENV:
 	LD (IX-12+CHP_Env_En),E
 	LD (AYREGS+EnvTp),A

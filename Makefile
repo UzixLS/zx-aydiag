@@ -1,10 +1,9 @@
 VERSION := dev
 ifneq ($(wildcard .git),)
-    VERSION := $(shell git describe --abbrev=6 --always --tags --dirty 2>/dev/null || echo dev)
+    VERSION := $(shell git describe --abbrev=6 --always --tags --exclude=nightly --dirty 2>/dev/null || echo dev)
 endif
-export PATH := /cygdrive/c/Hwdev/sjasmplus:/cygdrive/e/Emulation/ZX Spectrum/Emuls/UnrealSpeccy:${PATH}
 SJASMPLUS ?= sjasmplus
-PYTHON ?= $(if $(wildcard /cygdrive/c/Dev/Python312/python.exe),/cygdrive/c/Dev/Python312/python.exe,python3)
+PYTHON ?= python3
 EMULATOR ?= unreal
 SJOPTS = --nologo --fullpath --outprefix=build/ -DVERSION_DEF=\"${VERSION}\"
 -include Makefile.local

@@ -197,11 +197,6 @@ boot:
     ; Text viewers use the three-letter extension, TR-DOS CAT shows .T.
     org 0
     lua allpass
-        dofile("lua/readme.lua")("docs/readme-en.txt")
+        dofile("lua/readme.lua")("docs/quick-reference.txt")
     endlua
-    savetrd "main.trd","READMEEN.TXT",0,$  ; trdext3-ok
-    org 0
-    lua allpass
-        dofile("lua/readme.lua")("docs/readme-ru.txt")
-    endlua
-    savetrd "main.trd","READMERU.TXT",0,$  ; trdext3-ok
+    savetrd "main.trd","README.TXT",0,$  ; trdext3-ok

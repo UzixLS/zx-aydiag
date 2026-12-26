@@ -28,4 +28,3 @@ detect_cpu:
     ret
 .limits:
     dw 3060,3100,4500,9000,18000,#ffff
-

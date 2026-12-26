@@ -36,24 +36,23 @@ def silent(z):
 def disk_help():
     disk = (BUILD/'main.trd').read_bytes()
     entries = [disk[p:p+16] for p in range(0, disk[0x8e4]*16, 16)]
-    for lang, codec in [('en', 'ascii'), ('ru', 'cp866')]:
-        name = f'README{lang.upper()}TXT'.encode()
-        entry, = [e for e in entries if e[:11] == name]
-        start = (entry[15]*16 + entry[14])*256
-        size = int.from_bytes(entry[11:13], 'little')
-        source = (BUILD.parent/'docs'/f'readme-{lang}.txt').read_text(encoding='utf-8')
-        assert disk[start:start+size] == source.replace('\n', '\r\n').encode(codec)
+    entry, = [e for e in entries if e[8:11] == b'TXT']
+    assert entry[:8] == b'README  '
+    start = (entry[15]*16 + entry[14])*256
+    size = int.from_bytes(entry[11:13], 'little')
+    source = (BUILD.parent/'docs'/'quick-reference.txt').read_text(encoding='ascii')
+    assert disk[start:start+size] == source.replace('\n', '\r\n').encode('ascii')
 
-        # Match the titles on the actual device screens, including shared tests.
-        z = Spectrum()
-        for device in range(z.val('core.split')):
-            z.choose(device)
-            rows = z.screen().splitlines()
-            heading = rows[2].strip()
-            section = source.split('\n'+heading+'\n', 1)[1].split('\n\n', 1)[0]
-            for row in rows[5:5+z.val('core.split')]:
-                assert row.strip() in section, (name, heading, row)
-            z.press(' ')
+    # Match the titles on the actual device screens, including shared tests.
+    z = Spectrum()
+    for device in range(z.val('core.split')):
+        z.choose(device)
+        rows = z.screen().splitlines()
+        heading = rows[2].strip()
+        section = source.split('\n'+heading+'\n', 1)[1].split('\n\n', 1)[0]
+        for row in rows[5:5+z.val('core.split')]:
+            assert row.strip() in section, (heading, row)
+        z.press(' ')
 
 
 def boot_read_errors(disk, basic, sector):
@@ -925,10 +924,10 @@ def disk_tracks():
 def track_names():
     from add_music import add_tracks
     music = BUILD.parent/'res'/'music'
-    # Long names, spaces, repeated imports and collisions with READMEEN.TXT
+    # Long names, spaces, repeated imports and collisions with README.TXT
     # as seen by TR-DOS CAT (eight characters plus one type byte).
     tracks = []
-    for name,source in [('My tune.RTT',GRAVITY.name),('ReadMeEN.pt3','lyra8mix.pt3'),
+    for name,source in [('My tune.RTT',GRAVITY.name),('ReadMe.pt3','lyra8mix.pt3'),
                         ('Test.mix.saa','again.etc'),('Pleasure_to_paso.mod','paso.mod')]:
         path = BUILD/name
         path.write_bytes((music/source).read_bytes())

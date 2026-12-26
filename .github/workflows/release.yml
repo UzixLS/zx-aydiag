@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  schedule:
+    - cron: '17 0 * * *' # 03:17 Moscow
+  push:
+    tags-ignore:
+      - nightly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  prepare:
+    if: >-
+      (github.event_name != 'push' || github.event.created) &&
+      ((github.ref_type == 'tag' && github.ref_name != 'nightly') ||
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Choose the version shown on the Spectrum
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+            previous=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/nightly" \
+              --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
+            if [[ $previous == "$GITHUB_SHA" ]]; then
+              echo "Nightly already built for $GITHUB_SHA"
+              exit 0
+            fi
+          fi
+
+          version=nightly-${GITHUB_SHA:0:8}
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            # The intro has 21 columns. Keep Make and assembler syntax out of VERSION_DEF.
+            version=$GITHUB_REF_NAME
+            [[ $version =~ ^[a-zA-Z0-9._+/-]{1,21}$ ]] || version=${GITHUB_SHA:0:8}
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: z00m128/sjasmplus
+          ref: ecf387c0f2e5ea8d3a291724c1ae3de4d9705020 # v1.20.3
+          path: .deps/sjasmplus
+          submodules: recursive
+          persist-credentials: false
+      - name: Build SjASMPlus with Lua and install test dependencies
+        run: |
+          make -C .deps/sjasmplus -j2
+          python -m pip install -r tests/requirements.txt
+      - name: Build, test and package AYDiag
+        env:
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          make test SJASMPLUS=.deps/sjasmplus/sjasmplus VERSION="$BUILD_VERSION"
+          # Keep the sources and README links together without including build or test debris.
+          git archive --format=zip --output=AYDiag.zip HEAD -- \
+            README.md LICENSE Makefile make.bat docs lua res src tests tools
+          zip -q -MM AYDiag.zip build/main.{sna,tap,trd}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AYDiag
+          path: AYDiag.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: AYDiag
+      - name: Check the release target
+        id: target
+        shell: bash
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'nightly' }}
+        run: |
+          ref=$(jq -rn --arg ref "${GITHUB_REF#refs/}" '$ref | @uri')
+          current=$(gh api "repos/$GH_REPO/commits/$ref" --jq .sha)
+          if [[ $current != "$GITHUB_SHA" ]]; then
+            echo "::error::The ref moved after this run started. Refusing to publish an outdated build."
+            exit 1
+          fi
+
+          # Include drafts and distinguish a missing release from an API failure.
+          state=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | if .draft then "draft" else "published" end')
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - name: Prepare a draft for the tag
+        if: github.ref_type == 'tag'
+        env:
+          STATE: ${{ steps.target.outputs.state }}
+        run: |
+          if [[ -z $STATE ]]; then
+            gh release create --verify-tag --draft --generate-notes \
+              --title "AYDiag $GITHUB_REF_NAME" -- "$GITHUB_REF_NAME" AYDiag.zip
+          elif [[ $STATE == draft ]]; then
+            gh release upload --clobber -- "$GITHUB_REF_NAME" AYDiag.zip
+          else
+            echo "Already published, leaving the release unchanged."
+          fi
+      - name: Publish nightly
+        if: github.ref_type == 'branch'
+        env:
+          STATE: ${{ steps.target.outputs.state }}
+        run: |
+          options=(--prerelease --latest=false --target "$GITHUB_SHA"
+            --title "AYDiag nightly · ${GITHUB_SHA:0:8}"
+            --notes "Automated build from $GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA")
+          if [[ -z $STATE ]]; then
+            gh release create nightly AYDiag.zip "${options[@]}"
+          else
+            gh release upload nightly AYDiag.zip --clobber
+            gh release edit nightly --draft=false "${options[@]}"
+            # Editing a release does not move an existing Git tag.
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" \
+              -f sha="$GITHUB_SHA" -F force=true --silent
+          fi

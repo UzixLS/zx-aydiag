@@ -4,8 +4,10 @@ Q/A   Move up/down     O/P   Change value
 ENTER Select or start  SPACE Stop or back
 Lower the volume. Select Device and
 check Ports before starting a test.
+Press ENTER on Device to change it.
+Exit on the main menu resets the machine.
 
-ALL DEVICES
+COMMON CONTROLS
 Signal generator
   ENTER starts or stops the signal.
   Use Sweep to measure frequency response
@@ -18,6 +20,7 @@ Register editor
   Press ENTER and type two hex digits
   to write a byte. Q cancels entry.
   WRITE ONLY shows the last value sent.
+  Check connected devices before editing.
 Music test
   Listen for missing or swapped parts.
   O/P selects another track on disk.
@@ -72,7 +75,9 @@ Data bus test
   Use Repeat for intermittent faults.
 
 + Pass   ! Error   - Untested
-Ignore PASS if NO READBACK is shown.
+PASS covers completed checks only.
+NO READBACK means no reliable reply.
+Use Sound test to check the audio path.
 
 Beeper / Tape Out
 Signal generator  Set pulse frequency
@@ -110,6 +115,7 @@ Register editor   Write 21 registers.
 
 MIDI OUT
 Device  128 std, TS chip 1 or 2, ShamaZX.
+Save synth settings before Music test.
 Sound test   Scale, velocity, pan, bend.
 Channel test Four notes per channel.
   Listen for drums on channel 10.
@@ -136,11 +142,13 @@ Music test  .VGY, FM only.
   Try 3.5 MHz if reads are unreliable.
 
 General Sound
+Save GS data before running Sound test,
+Music test or Data bus test. All three
+reset the card and clear loaded data.
 Auto test       Check BB and B3.
 Configuration   ROM version and RAM.
 Sound test      Sample on channels A-D.
 Music test      Native .MOD playback.
-  Sound and music tests reset GS RAM!
 Data bus test   ENTER uploads Z80 code
   and erases GS data. SPACE cancels.
   Repeat ON runs until SPACE. Transfer

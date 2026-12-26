@@ -1,6 +1,13 @@
 /build/
+/AYDiag.zip
 /.deps/
 /.tmp/
+/.venv/
+/.vscode/
+/Makefile.local
 __pycache__/
+*.pyc
+*.bundle
 *.log
-Makefile.local
+.DS_Store
+Thumbs.db
