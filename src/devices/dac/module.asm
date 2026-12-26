@@ -4,8 +4,10 @@
     module outputs
 name: db "Covox / SounDrive",0
 tests:
-    test_t generator.name,init,dac.step,dac.draw,dac.stop
     test_t generator.song,dac_music.init,dac_music.step,dac_music.draw,dac_music.stop
+    test_t generator.sound,dac_listen.init,dac_listen.step,dac_listen.draw,dac_listen.stop
+    test_t piano.title,dac_keys.init,piano.step,piano.draw,dac_keys.stop
+    test_t generator.name,init,dac.step,dac.draw,dac.stop
     test_t editor.name,dac_edit.init,editor.step,editor.draw,editor.stop
     dw 0
 options:

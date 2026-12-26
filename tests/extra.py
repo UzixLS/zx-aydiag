@@ -1,5 +1,5 @@
 """Check both palettes and a longer run outside the held-key poll loop."""
-from machine import Root, Spectrum
+from machine import Menu, Root, Spectrum
 
 
 def themes():
@@ -8,7 +8,7 @@ def themes():
         if night:
             z.choose(Root.THEME)
         z.out.clear()
-        for device, count in enumerate([11, 4, 3, 4, 5, 5, 5, 5, 5]):
+        for device, count in enumerate([12, 5, 5, 5, 5, 6, 7, 6, 6]):
             z.choose(device)
             ports = z.screen().splitlines()[3]
             assert 'Ports' in ports
@@ -32,7 +32,7 @@ def timing():
             (567264,28000000,1994)]):
         z = Spectrum(period=period)
         z.dac_menu(6)
-        z.choose(0)
+        z.choose(Menu.GENERATOR)
         z.press('!')
         assert z.val('cpu_index') == index
         rate = z.val('synth.rate',2)
@@ -49,7 +49,7 @@ def timing():
 def live_edit():
     z = Spectrum()
     z.choose(Root.DAC)
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     z.press('!')
     z.out.clear()
     z.press('P')
@@ -70,7 +70,7 @@ def live_edit():
     z.press(' ')
     z.choose(Root.ULA)
     z.option()  # Tape Out
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     z.press('A')
     for _ in range(25):
         z.press('O')
@@ -88,7 +88,7 @@ def contention():
         z.choose(device)
         if tape:
             z.option()
-        z.choose(0)
+        z.choose(Menu.GENERATOR)
         z.out.clear()
         z.press('!')
         stamps = [t for t,_,_ in z.out[-275:]]

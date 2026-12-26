@@ -44,9 +44,8 @@ show:
     call c,art.intro
 .footer:
     INK theme.current.cursor
-    TEXT 22,1,"Q/A Move   O/P Page   ENTER Go"
+    TEXT 22,0,"Q/A Move   SPACE Back   ENTER Go"
     INK theme.current.text
-    TEXT 23,1,"SPACE Back"
     ld a,(cpu_index)
     ld de,core.clock_names
     ATXY 23,18

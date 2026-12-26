@@ -2,7 +2,7 @@
 import struct
 import sys
 
-from machine import BUILD, Root, Spectrum
+from machine import Menu, BUILD, Root, Spectrum
 
 sys.path.insert(0, 'tools')
 from add_music import add_tracks, classify, midi_events
@@ -67,7 +67,7 @@ def midi_uart():
             for _ in range(device):
                 z.option()
             assert not z.out
-            z.choose(0)
+            z.choose(Menu.SOUND)
             assert z.chip == chip and z.psg[chip][7] == original[chip][7] | 64
             z.press(' ')
             assert {p for _,p,v in z.out} == {0xfffd, 0xbffd}
@@ -83,7 +83,7 @@ def midi_uart():
     z = Spectrum(simulator=CCMIOSimulator)
     z.choose(Root.MIDI)
     z.out.clear()
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     for _ in range(120):
         z.frame()
     z.press(' ')
@@ -132,7 +132,7 @@ def midi_parallel():
     for period, hz in ((70908,3546900), (567264,28000000)):
         z = Sam(period=period)
         select_sam(z)
-        z.choose(0)
+        z.choose(Menu.SOUND)
         assert z.tx() == bytes.fromhex('C0 00 90 3C 64')
         z.press(' ')
         assert [v for t,p,v in z.out if p == 0xa1cf] == [255, 63, 255]
@@ -146,7 +146,7 @@ def midi_parallel():
         z.ack, z.busy = ack, busy
         select_sam(z)
         z.option(1)
-        z.choose(0)
+        z.choose(Menu.SOUND)
         assert z.val('core.finished') == 2 and not z.val('midi_port.active')
         assert ('TX timeout' if busy else 'no ACK') in z.screen()
         assert 0 < z.reads <= 260 and not z.tx()
@@ -177,7 +177,7 @@ def finish(z, budget=8000):
 def midi_scenarios():
     z = Sam()
     select_sam(z)
-    z.choose(0)
+    z.choose(Menu.SOUND)
     finish(z, 400)
     def note(c, pitch, velocity=100):
         return bytes([0x90+c,pitch,velocity,0x80+c,pitch,0])
@@ -194,7 +194,7 @@ def midi_scenarios():
     assert z.tx() == sound + bytes.fromhex('80 3C 00') + cleanup([0])
     z.press(' ')
     z.out.clear()
-    z.choose(1)
+    z.choose(Menu.MIDI_CHANNEL)
     assert 'Acoustic grand piano' in z.screen()
     assert z.val('midi_view.previous') > 0
     for _ in range(360):
@@ -214,7 +214,7 @@ def midi_pan_stop():
     for index, pan in ((19,None), (20,0), (21,127), (22,64)):
         z = Sam()
         select_sam(z)
-        z.choose(0)
+        z.choose(Menu.SOUND)
         for _ in range(400):
             if z.val('scenario.index') == index:
                 break
@@ -225,7 +225,7 @@ def midi_pan_stop():
         z.out.clear()
         z.press(' ')
         idle(z)
-        z.choose(4)
+        z.choose(Menu.PIANO)
         z.frame('A')
         sent = z.tx()
         assert sent.endswith(bytes.fromhex('C0 00 90 3C 64'))
@@ -234,7 +234,7 @@ def midi_pan_stop():
 
     z = Sam()
     select_sam(z)
-    z.choose(3)
+    z.choose(Menu.MIDI_MANUAL)
     for key in 'AAAAPPPA!':
         z.press(key)
     assert z.tx() == bytes([0xb0,10,100])
@@ -245,7 +245,7 @@ def midi_pan_stop():
 def midi_manual():
     z = Sam()
     select_sam(z)
-    z.choose(3)
+    z.choose(Menu.MIDI_MANUAL)
     assert not z.tx() and 'C4 60' in z.screen()
     def press(keys):
         for k in keys:
@@ -271,14 +271,14 @@ def midi_manual():
     z.press(' ')
     idle(z)
     z.out.clear()
-    z.choose(4)
+    z.choose(Menu.PIANO)
     assert z.tx() == bytes([0xc2,1])
     z.frame('A')
     assert z.tx()[-3:] == bytes([0x92,60,101])
     z.press('A ')
     idle(z)
     assert z.tx().endswith(cleanup([2],[(2,60)]))
-    z.choose(3)
+    z.choose(Menu.MIDI_MANUAL)
     # Adjust step survives a round trip through Piano. Exercise the
     # upper and lower stops of each field, including the two minima of 1.
     for _ in range(16):
@@ -301,7 +301,7 @@ def midi_manual():
 def midi_piano():
     z = Sam()
     select_sam(z)
-    z.choose(4)
+    z.choose(Menu.PIANO)
     z.out.clear()
     for _ in range(20):
         z.frame('ADG')
@@ -353,7 +353,7 @@ def midi_songs():
         if disk:
             z.mem[z.labels['midi_io.track']] = 1
         z.out.clear()
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         assert ('Jazz.mId' if disk else 'Blues2') in z.screen()
         assert ('170' if disk else '132') in z.screen()
         data = (MUSIC/(name+'.mid')).read_bytes()
@@ -376,12 +376,12 @@ def midi_songs():
         z.press(' ')
         assert z.mem[0x5b5c] == 16
         z.choose(Root.AY)
-        z.choose(9)
+        z.choose(Menu.MUSIC)
         assert z.val('core.finished') == 0
         z.press(' ')
         z.press(' ')
         z.choose(Root.MIDI)
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         assert ('Jazz.mId' if disk else 'Blues2') in z.screen()
 
 
@@ -426,7 +426,7 @@ def midi_shutdown_errors():
         assert z.tx() and not z.val('core.finished')
         assert 'TX timeout' not in z.screen()
 
-    for test, last in ((0,31), (1,63)):
+    for test, last in ((Menu.SOUND,31), (Menu.MIDI_CHANNEL,63)):
         z = BusyUntilClose()
         select_sam(z)
         z.option(1)
@@ -447,7 +447,7 @@ def midi_shutdown_errors():
     for switch in ('', 'O', 'P'):
         z = disk_song(smf(bytes.fromhex('00 90 3C 40 14 FF 2F 00')), BusyUntilClose)
         z.option(1)
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         assert z.tx().endswith(bytes.fromhex('90 3C 40'))
         z.out.clear()
         z.busy = True
@@ -475,7 +475,7 @@ def midi_events_test():
     song = smf(track)
     z = disk_song(song)
     z.option(1)
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     start = z.r[25]
     assert 'DEMO' in z.screen()
     changed = False
@@ -514,7 +514,7 @@ def midi_events_test():
     z.mount(disk)
     z.mem[z.labels['disk_mode']] = 1
     select_sam(z)
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     z.out.clear()
     z.press('O')
     finish(z)
@@ -524,18 +524,18 @@ def midi_events_test():
     # Four-byte delta never wraps into an immediate note. A SysEx that
     # spans frames can still be stopped, closing it before the cleanup CCs.
     z = disk_song(smf(bytes.fromhex('FF FF FF 7F 90 01 02') + END, 32767))
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     for _ in range(10):
         z.frame()
     assert z.tx() == RESET and not z.val('core.finished')
     z.press(' ')
     z = disk_song(smf(bytes.fromhex('00 F0 81 01') + bytes(128) + b'\xf7' + END))
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     assert z.tx() == RESET + b'\xf0' + bytes(24)
     z.press(' ')
     assert z.tx().endswith(b'\xf7' + cleanup(range(16)))
     z.out.clear()
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     finish(z)
     assert z.tx() == RESET + b'\xf0' + bytes(128) + b'\xf7' + cleanup(range(16))
 
@@ -557,7 +557,7 @@ def midi_bad_files():
             raise AssertionError(data)
         z = disk_song(data)
         z.option(1)
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         assert z.val('core.finished') == 2 and 'Invalid file' in z.screen(), data
         idle(z)
         z.press('P')

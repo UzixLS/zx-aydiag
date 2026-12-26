@@ -22,7 +22,7 @@ Download `AYDiag.zip` from [Releases](https://github.com/UzixLS/aydiag/releases)
 2. Run **Auto test**. A `+` means the register passed, `!` marks a mismatch and `-` means the check was skipped. **NO READBACK** means AYDiag could not verify the chip's response.
 3. Press **Space**, then start **Sound test**. Listen for left, right and centre in that order. If the order is wrong, check the **Stereo** setting against the board's ABC or ACB wiring.
 
-For other devices, check **Device** and **Ports** first. Some [General Sound tests](docs/devices.md#general-sound) clear the card's memory. **MIDI OUT → Music test** resets the synthesizer. [Read the precautions](docs/devices.md#before-you-start) before testing connected hardware.
+For other devices, check **Device** and **Ports** first. Save samples and modules before running [General Sound](docs/devices.md#general-sound) playback or bus tests. They clear the card’s memory. **MIDI OUT → Music test** resets the synthesizer. [Read the precautions](docs/devices.md#before-you-start) before testing connected hardware.
 
 ## Controls
 
@@ -32,6 +32,8 @@ For other devices, check **Device** and **Ports** first. Some [General Sound tes
 | **O / P** | Change a value, turn a menu page or select a disk track. |
 | **Enter** | Open a menu, cycle a setting or start a test. |
 | **Space** | Stop the test or go back. |
+
+Every device starts with **Music test**, **Sound test** and **Piano**. On the [piano](docs/devices.md#piano), use **A S D F G H J K** and **W E T Y U** to play. For a frequency sweep, open **Signal generator → Sweep**.
 
 ## Choose a test
 

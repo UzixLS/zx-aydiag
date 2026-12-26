@@ -84,7 +84,19 @@ step:
     ld (fields.previous),a
     ret
 
+; A transport-backed driver can report an error during shutdown.
+failure: dw 0
+finish:
+    call core.stop
+    ld hl,(failure)
+    ld a,h
+    or l
+    jp nz,core.failed
+    jp core.completed
+
 start:
+    ld hl,0
+    ld (failure),hl
     call core.suppress
     ld a,1
     ld (running),a
@@ -102,6 +114,9 @@ start:
     ld l,(ix+sweep_t.prepare)
     ld h,(ix+sweep_t.prepare+1)
     call core.invoke
+    ld a,(core.finished)
+    or a
+    ret nz
     jp apply
 
 advance:
@@ -131,7 +146,7 @@ advance:
     ld de,(to)
     or a
     sbc hl,de
-    jp z,core.finish
+    jp z,finish
     ld a,INPUT_KEY_RIGHT
 .manual:
     dec a
@@ -305,6 +320,18 @@ stop:
     ld h,(ix+sweep_t.stop+1)
     jp (hl)
 draw:
+    ld a,(core.finished)
+    cp core.blocked
+    jr nz,.normal
+    xor a
+    call fields.status
+    INK theme.current.text
+    TEXT 23,1,"                            "
+    INK theme.current.error
+    ATXY 19,2
+    ld de,(failure)
+    jp ui.print
+.normal:
     ld a,(running)
     or a
     jr nz,.active

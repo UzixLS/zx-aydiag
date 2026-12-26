@@ -1,10 +1,10 @@
     module midi
 tests:
-    test_t generator.sound,scenario.sound,scenario.tick,scenario.draw,scenario.stop
-    test_t channels,scenario.channels,scenario.tick,scenario.draw,stop
     test_t generator.song,mid_song.init,mid_song.step,mid_song.draw,mid_song.stop
+    test_t generator.sound,scenario.sound,scenario.tick,scenario.draw,scenario.stop
+    test_t piano.title,midi_keys.init,midi_keys.step,midi_keys.draw,stop
+    test_t channels,scenario.channels,scenario.tick,scenario.draw,stop
     test_t manual,midi_panel.init,midi_panel.step,midi_panel.draw,stop
-    test_t keys,piano.init,piano.step,piano.draw,stop
     dw 0
 options:
     option_t core.device_name,device,4,devices
@@ -12,7 +12,6 @@ options:
     dw 0
 channels: db "Channel test",0
 manual: db "Manual control",0
-keys: db "Piano",0
 device: db 0
 devices: dw standard,ts1,ts2,sam
 standard: db "128 std",0

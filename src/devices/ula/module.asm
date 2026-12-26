@@ -1,9 +1,10 @@
     module ula
 name: db "Beeper / Tape Out",0
 tests:
-    test_t generator.name,init,step,draw,stop
-    test_t generator.sound,sequence,advance,show,stop
     test_t generator.song,rtttl.init,rtttl.step,music_draw,stop
+    test_t generator.sound,sequence,advance,show,stop
+    test_t piano.title,ula_keys.init,piano.step,piano.draw,ula_keys.stop
+    test_t generator.name,init,step,draw,stop
     test_t editor.name,ula_edit.init,editor.step,editor.draw,editor.stop
     dw 0
 options:

@@ -1,11 +1,13 @@
     include "driver.asm"
     module general
 tests:
-    test_t psg_menu.auto,configure,core.finish,report,core.noop
-    test_t psg_menu.config,configure,core.finish,report,core.noop
-    test_t generator.sound,sound,next,show,stop
     test_t generator.song,song,play,display,stop
+    test_t generator.sound,sound,next,show,stop,2
+    test_t piano.title,gs_keys.init,gs_keys.step,gs_keys.draw,gs_keys.stop
+    test_t generator.name,gs_gen.init,gs_gen.step,gs_gen.draw,gs_gen.stop
+    test_t psg_menu.auto,configure,core.finish,report,core.noop
     test_t bus.title,link.init,link.step,link.draw,link.stop
+    test_t psg_menu.config,configure,core.finish,report,core.noop,1
     dw 0
 options:
     option_t core.repeat_name,core.repeat,2,core.boolean
@@ -15,7 +17,7 @@ ports:
     call ui.print
     push hl
     INK theme.current.warning
-    TEXT 15,2,"Sound / Music reset GS RAM"
+    TEXT 15,2,"Playback resets GS RAM"
     ld a,(reset_needed)
     or a
     jr z,.ok
@@ -622,3 +624,4 @@ indicators:
     ret
     endmodule
     include "link.asm"
+    include "generator.asm"

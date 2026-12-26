@@ -65,6 +65,7 @@ main:
     include "ui/art.asm"
     include "core/app.asm"
     include "core/math.asm"
+    include "ui/piano.asm"
     include "platform/filenames.asm"
     include "ui/register_view.asm"
     include "audio/generator/engine.asm"
@@ -177,6 +178,12 @@ midi_end:
     org #c000
 synth_image:
     include "devices/chips/module.asm"
+    include "devices/ay/model.asm"
+    include "devices/ay/checks.asm"
+    include "devices/ay/report.asm"
+    include "devices/ay/bus.asm"
+    include "devices/ay/piano.asm"
+    include "devices/chips/piano.asm"
 synth_end:
     display "Synth end ",$
     assert $ < #10000

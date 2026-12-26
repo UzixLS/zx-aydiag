@@ -8,7 +8,7 @@ Turn the volume down. Register tests can produce clicks. Select **Device** with 
 
 | Test | What to do first |
 |---|---|
-| General Sound **Sound test**, **Music test** or **Data bus test** | Save any samples and modules you need. These tests reset the card and clear loaded data. |
+| General Sound **Music test**, **Sound test**, **Piano**, **Signal generator** playback or **Data bus test** | Save any samples and modules you need. These tests reset the card and clear loaded data. |
 | MIDI OUT **Music test** | Save your synth settings. Every track starts with MIDI System Reset, and the player forwards SysEx messages. Use trusted files. |
 | **AY8930 probe → RESET ONCE** | Disconnect sensitive peripherals. Switching banks clears the chip registers, including the port settings. The probe is off by default. |
 | AY **Register editor** | Check what is connected to the I/O ports before changing R7 bits 6–7, RE or RF. Port A may drive RS-232 or MIDI. |
@@ -23,6 +23,21 @@ Turn the volume down. Register tests can produce clicks. Select **Device** with 
 | Back | Space | Caps Shift + Space or Caps Shift + 0 | M |
 
 Use **O/P** to turn a menu page, change the selected field in an editor or switch tracks on disk. Set **Repeat** to **ON** to run a test until you press **Space**. Use **Theme** to switch between DAY and NIGHT. Settings last until you restart. **Exit** resets the Spectrum.
+
+### Piano
+
+All nine devices use the same keyboard. **A S D F G H J K** play the white keys from C to C, and **W E T Y U** play the black keys. The first octave starts at C4. **H** plays A4 (440 Hz). Use **O/P** to change octave, **Enter** to silence all voices and **Space** to return. Release held keys before playing again after an octave change or panic.
+
+Hold keys for chords. If all voices are busy, a new key takes the oldest voice. Release the new key to hear the earlier one again. On a Spectrum keyboard, some combinations of keys can trigger extra notes.
+
+| Device | Simultaneous notes |
+|---|---:|
+| Beeper or Tape Out | 1 |
+| Covox or SounDrive | 1 per physical output |
+| AY / YM or SID | 3 |
+| General Sound | 4 |
+| TurboSound, Turbo Sound FM or SAA1099 | 6 |
+| OPL3 (two-operator mode) or MIDI OUT | Up to 13 |
 
 ### Register editor
 
@@ -61,6 +76,8 @@ For an AY8930, read the [reset warning](#before-you-start), select **AY8930 prob
 ### Find an intermittent fault
 
 Select **Data bus test** and enable **Repeat**. The test writes fixed patterns and then random values to R0, R2, R4, RB and RC. It reads each byte twice. The columns run from D7 on the left to D0 on the right.
+
+**Green** means no error on that line since the test started. **Red** appears on a mismatch and stays until the next complete pass without that error. **Yellow** means the last pass was clean on that line, but an earlier pass failed. A manual restart clears the history.
 
 | Display | Interpretation |
 |---|---|
@@ -104,6 +121,8 @@ Choose the [DAC profile](dac.png) that matches the board. **Ports** lists the lo
 | SD Mode 1 | `0F 1F 4F 5F` |
 | SD Mode 2 | `F1 F3 F9 FB` |
 
+**Sound test** plays a 440 Hz tone followed by 1,000 Hz for half a second each on every physical output. Check the indicated channel against your speakers. All outputs return to code 128 on exit.
+
 To trace the wiring, open **Signal generator**, select the outputs under **Channels**, turn **Scan** on and press **Enter**. Each selected output plays for about a second. Stereo drives A on the left and B on the right. SounDrive drives A/B on the left and C/D on the right.
 
 Use **SINE**, **TRIANGLE**, **SAW** or **SQUARE** from 1 to 5,000 Hz. **SQUARE** also has a duty setting of 1–99%. High amplitude combined with a large offset can clip the signal. **NOISE** generates pseudorandom samples. **DC** holds a code between 0 and 255. **BIT WALK** steps through one bit at a time. Use a low frequency to see each step.
@@ -138,7 +157,7 @@ Connect a synthesizer and select **128 std** for the current AY port A, **TS chi
 - **Sound test** plays a scale up and down, then varies velocity, pan and pitch bend on channel 1.
 - **Channel test** plays four notes per channel. Listen for drums on General MIDI channel 10.
 - **Music test** sends **System Reset** before each track. Save synth settings first. The bars show note velocity. See [MIDI files](music.md#midi).
-- **Piano** uses **A S D F G H J K** for white keys and **W E T Y U** for black keys. Hold keys for chords. **O/P** changes octave, **Enter** sends **Panic** and **Space** exits. Release held keys before playing again after a panic or octave change.
+- [Piano](#piano) uses the channel, program and velocity set in **Manual control**. **Enter** sends **Panic** on all 16 channels.
 
 | Playing a chord | MIDI channel activity |
 |---|---|
@@ -176,7 +195,9 @@ In the generator, choose a channel or pair with **Mode** and a stereo output wit
 
 ## General Sound
 
-**Save any samples and modules you need before running Sound test, Music test or Data bus test.** All three reset the card.
+**Save samples and modules before starting playback or the bus test.** Music test, Sound test and Piano reset the card on entry. The generator and its sweep reset the card when you start output. These operations erase loaded data.
+
+**Piano** and **Signal generator** run on the GS processor. The four outputs are A/B left and C/D right. The generator supports sine, square, triangle and sawtooth tones from 1 to 16,000 Hz, plus noise and DC. Set amplitude, offset and square-wave duty cycle. Choose a channel mask and enable **Scan** to listen to the selected outputs one at a time. **Sweep** uses the whole mask. The pitch calculation assumes a standard 12 MHz GS. Exiting returns control to the card ROM.
 
 **Auto test** checks communication through `#BB` and `#B3`. **Configuration** reports the ROM version, memory pages and total and free RAM. **UNKNOWN** means the ROM version string was not recognised.
 

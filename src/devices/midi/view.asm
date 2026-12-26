@@ -9,48 +9,6 @@ error:
 .busy:
     TEXT 20,2,"ShamaZX: TX timeout "
     ret
-; A = MIDI note, HL = screen position. Middle C is C4, key 60.
-note:
-    push af
-    ld b,0
-.oct:
-    cp 12
-    jr c,.name
-    sub 12
-    inc b
-    jr .oct
-.name:
-    add a,a
-    ld e,a : ld d,0
-    push hl
-    ld hl,notes
-    add hl,de
-    ex de,hl
-    pop hl
-    ld a,(de)
-    call ui.char
-    inc de
-    ld a,(de)
-    cp ' '
-    call nz,ui.char
-    ld a,b
-    or a
-    jr nz,.positive
-    ld a,'-'
-    call ui.char
-    ld b,2
-.positive:
-    ld a,b
-    add a,'0'-1
-    call ui.char
-    ld a,' '
-    call ui.char
-    pop af
-number:
-    ld e,a : ld d,0
-    jp ui.number
-notes: db "C C#D D#E F F#G G#A A#B "
-
 ; A resting channel shows ten dots. Redraw only bars whose level changed.
 previous: block 16
 meters:

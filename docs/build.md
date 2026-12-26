@@ -50,7 +50,11 @@ python -m pip install --target .deps -r tests/requirements.txt
 .\make.bat test PYTHON=python.exe
 ```
 
-The suite runs the assembled Z80 code. It boots the tape through the 128K ROM, exercises disk reads and retries, checks the disk reference against the menus and compares port activity with expected results. A second simulated Z80 runs the General Sound bus test. Check the analogue outputs, stereo wiring and filters on physical hardware.
+The suite runs the assembled Z80 code. It boots the tape through the 128K ROM, exercises disk reads and retries, checks the disk reference against the menus and compares port activity with expected results. A second simulated Z80 runs the General Sound bus test, piano and generator. Tests check the DAC addresses, oscillator steps and sample timing. Check the analogue outputs, stereo wiring and filters on physical hardware.
+
+### TR-DOS boot layout
+
+The BASIC portion of **boot.B** must fit in 250 bytes. TR-DOS adds five bytes to the BASIC length, reads the full sectors and always reads a tail sector. At 251 bytes it consumes the first sector of machine code. The loader uses the next-sector cursor at #5CF4 to start the main read and saves it for retries.
 
 ## Source layout
 
@@ -63,11 +67,11 @@ The suite runs the assembled Z80 code. It boots the tape through the 128K ROM, e
 | 3 | First part of the MIDI file | Free |
 | 4 | MOD and remaining MIDI data | Second 16 KiB of a file |
 | 6 | MOD mixer, samples and volume tables | Same |
-| 7 | Turbo Sound FM, SID, OPL3 and stream player | Same |
+| 7 | AY digital checks and reports, Turbo Sound FM, SID, OPL3 and stream player | Same |
 
 ### Add a device
 
-1. Create a module under [src/devices](../src/devices). Define a `test_t` entry for each test with its name and `init`, `step`, `draw` and `stop` handlers. Terminate test and option tables with `dw 0`.
+1. Create a module under [src/devices](../src/devices). Define a `test_t` entry for each test with its name and `init`, `step`, `draw` and `stop` handlers. The optional final byte of a test descriptor selects the operation for shared handlers independently of menu order. Terminate test and option tables with `dw 0`.
 2. Add a `device_t` entry in [registry.asm](../src/devices/registry.asm). Use `no_options` when appropriate. The optional port display handler receives the screen position in HL, writes up to 12 characters and leaves HL after the last one.
 3. Handle `var_input_key` in `step`. Call `core.refresh` to redraw and `core.finish` to complete a pass. Make `stop` silence every active output even if called twice. Restore SP and return with interrupts enabled.
 4. For a register editor, follow the [SAA1099 implementation](../src/devices/saa1099/editor.asm). For a sweep, pass a `sweep_t` descriptor in HL to `sweep.open`. Read `sweep.nominal` and write the achieved frequency to `sweep.actual`.

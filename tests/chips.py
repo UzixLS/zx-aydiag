@@ -3,7 +3,7 @@ from pathlib import Path
 import gzip
 import struct
 import sys
-from machine import BUILD, Root, Spectrum
+from machine import Menu, BUILD, Root, Spectrum
 from skoolkit.ccmiosimulator import CCMIOSimulator
 
 sys.path.insert(0, str(Path("tools").resolve()))
@@ -148,12 +148,12 @@ class Hardware(Spectrum):
 def chip_probes():
     for device,ay in INTERFACES:
         z = Hardware(device,ay)
-        z.choose(0)
+        z.choose(Menu.AUTO)
         assert 'NO READBACK' not in z.screen() and 'OK' in z.screen(), z.screen()
         z.silent()
         z.press(' ')
         z.events.clear()
-        z.choose(1)
+        z.choose(Menu.SOUND)
         for _ in range(1200):
             if z.val('core.finished'):
                 break
@@ -181,10 +181,10 @@ def chip_probes():
             assert len({(b,r) for _,b,r,v in z.events if 176<=r<185 and v&32}) == 18
         z = Spectrum()
         z.choose(device)
-        z.choose(0)
+        z.choose(Menu.AUTO)
         assert 'NO READBACK' in z.screen()
     z = Hardware(Root.TSFM,alias=True)
-    z.choose(0)
+    z.choose(Menu.AUTO)
     assert 'Independent    NO READBACK' in z.screen()
 
 
@@ -194,7 +194,7 @@ def chip_tones():
             z = Hardware(device,clock=clock)
             if device == Root.SID and clock%2:
                 z.option(1)
-            z.choose(2)
+            z.choose(Menu.GENERATOR)
             assert not z.events
             z.press('!')
             assert abs(z.pitch()-440) < 0.6, (device,z.pitch())
@@ -217,7 +217,7 @@ def chip_tones():
             z.press(' ')
             assert z.val('playlist.bank') == 0
     z = Hardware(Root.OPL3)
-    z.choose(2)
+    z.choose(Menu.GENERATOR)
     z.press('A')
     z.press('P')
     z.press('Q')
@@ -231,7 +231,7 @@ def chip_tones():
 def chip_editors():
     for device,ay in INTERFACES:
         z = Hardware(device,ay)
-        z.choose(3)
+        z.choose(Menu.EDITOR)
         if device == Root.OPL3:
             assert z.out[-1][1] & 255 == 0xfe and z.out[-1][2] == z.val('theme.current.border')
         seen = {(b,r) for _,b,r,v in z.events}
@@ -292,8 +292,8 @@ def chip_songs():
             raw = (Path('res/music')/TRACKS[DEVICES.index(device)]).read_bytes()
             length,expected = decode(raw)
             pos = z.val('core.selected')
-            for _ in range(abs(4-pos)):
-                z.press('A' if pos < 4 else 'Q')
+            for _ in range(pos):
+                z.press('Q')
             z.frame('!')
             z.events.clear()
             actual = []
@@ -317,7 +317,7 @@ def chip_songs():
         slot = z.disk.index(TRACKS[DEVICES.index(device)].split('.')[0].upper().encode(),0,2048)
         start = (z.disk[slot+15]*16+z.disk[slot+14])*256
         z.disk[start+3] = 42
-        z.choose(4)
+        z.choose(Menu.MUSIC)
         assert not z.events and z.val('core.finished') == 2
         z.disk[start+3] = raw[3]
         z.disk[start+22] = 0xfe
@@ -360,7 +360,7 @@ def conversion():
         z = Hardware(device)
         z.mount(image)
         z.mem[z.labels['disk_mode']] = 1
-        z.choose(4)
+        z.choose(Menu.MUSIC)
         z.frame('P')
         actual = []
         for i in range(frames):
@@ -382,7 +382,7 @@ def conversion():
     z = Hardware(Root.OPL3)
     z.mount(image)
     z.mem[z.labels['disk_mode']] = 1
-    z.choose(4)
+    z.choose(Menu.MUSIC)
     z.frame('P')
     z.out.clear()
     z.frame()
@@ -396,7 +396,7 @@ def conversion():
     z = Hardware(Root.OPL3)
     z.mount(image)
     z.mem[z.labels['disk_mode']] = 1
-    z.choose(4)
+    z.choose(Menu.MUSIC)
     z.frame('P')
     for mask in (1,1,6,1):
         z.frame()
@@ -440,7 +440,7 @@ def conversion():
     z=Hardware(Root.TSFM)
     z.mount(image)
     z.mem[z.labels['disk_mode']] = 1
-    z.choose(4)
+    z.choose(Menu.MUSIC)
     z.frame('P')
     z.events.clear()
     for _ in range(910):
@@ -465,7 +465,7 @@ def chip_timing():
             z = Hardware(device,clock=clock,simulator=CCMIOSimulator)
             z.mount(image)
             z.mem[z.labels['disk_mode']] = 1
-            z.choose(4)
+            z.choose(Menu.MUSIC)
             z.frame('P')
             z.events.clear()
             for i in range(120):
@@ -486,16 +486,16 @@ def chip_failures():
 
     for device,ay in INTERFACES:
         z = Latched(device,ay)
-        z.choose(0)
+        z.choose(Menu.AUTO)
         assert 'OK' not in z.screen() and 'NO READBACK' in z.screen()
         z.press(' ')
-        z.choose(2)
+        z.choose(Menu.GENERATOR)
         z.press('!')
         assert abs(z.pitch()-440) < 0.6
         z.press(' ')
         z.silent()
         z.option(2 if device==Root.SID else 0)
-        z.choose(4)
+        z.choose(Menu.MUSIC)
         for _ in range(550):
             z.frame()
             if z.val('core.again'):

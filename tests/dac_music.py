@@ -3,7 +3,7 @@ import sys
 import wave
 from pathlib import Path
 
-from machine import BUILD, Spectrum
+from machine import Menu, BUILD, Spectrum
 import numpy as np
 
 sys.path.insert(0, str(Path('tools').resolve()))
@@ -36,7 +36,7 @@ def start(profile, disk=None, period=70908):
         z.mem[z.labels['disk_mode']] = 1
     z.dac_menu(profile)
     assert z.val('dac.channels') == 0
-    z.choose(1)
+    z.choose(Menu.MUSIC)
     return z
 
 
@@ -89,19 +89,19 @@ def standalone_mod():
     z.frame()
     for _ in range(2):
         z.option()
-    z.choose(1)
+    z.choose(Menu.MUSIC)
     assert 'PASO.MOD' in z.screen()
     z.out.clear()
     z.frame()
     assert {p for _,p,_ in z.out if p!=0x7ffd} == set(PORTS[6])
     z.press(' ')
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     assert z.val('dac.channels') == 0
     z.press(' ')
     z.press(' ')
     # The second PT3 decoder must rebuild its tables after DAC use.
     z.choose(0)
-    z.choose(9)
+    z.choose(Menu.MUSIC)
     for _ in range(150):
         z.frame()
     assert any(c==1 and 8<=r<=10 and v for c,r,v in z.writes)

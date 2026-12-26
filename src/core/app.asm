@@ -6,7 +6,7 @@ state:       db 0                 ; root, device menu, active test
 device:      dw 0
 parent:      dw 0                 ; one nested control panel
 test:        dw 0
-kind:        db 0                 ; device-local test index
+kind:        db 0                 ; device-local operation
 selected:    db 0
 root_row:    db 0
 repeat:      db 0
@@ -25,12 +25,16 @@ start:
 loop:
     ld hl,(pump)
     call invoke
+    ld a,(idle)
+    or a
+    jr nz,loop
     call input_process
     call dispatch
     jr loop
 
 ; A timed test can supply a sample loop in place of the frame wait.
 pump: dw wait_frame
+idle: db 0                    ; audio pump already checked for key changes
 wait_frame:
     ei : halt
     ret
@@ -254,7 +258,7 @@ activate:
     jp menu_ui.show
 .test:
     ld (test),ix
-    ld a,(selected)
+    ld a,(ix+test_t.kind)
     ld (kind),a
     jr begin_test
 restart:

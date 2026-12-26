@@ -19,6 +19,13 @@ class Root:
     AY, ULA, DAC, SAA, MIDI, TSFM, GS, SID, OPL3, THEME, EXIT = range(11)
 
 
+class Menu:
+    MUSIC, SOUND, PIANO, GENERATOR, EDITOR = range(5)
+    AUTO, REGISTERS, ADDRESS, TURBOSOUND, COMPARE, BUS, CONFIG = range(5,12)
+    MIDI_CHANNEL, MIDI_MANUAL = 3, 4
+    GS_AUTO, GS_BUS, GS_CONFIG = 4, 5, 6
+
+
 class Spectrum:
     def __init__(self, chips=2, fault=None, binary='main', load=True, period=70908,
                  simulator=CSimulator, tsfm_pro=False):

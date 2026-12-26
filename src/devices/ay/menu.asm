@@ -1,17 +1,18 @@
     module psg_menu
 name: db "AY / YM / TurboSound",0
 tests:
-    test_t auto,check.init,check.step,report.draw,ay.silence
-    test_t config,check.init,check.step,report.draw,ay.silence
-    test_t registers,check.init,check.step,report.draw,ay.silence
-    test_t address,check.init,check.step,report.draw,ay.silence
-    test_t ts,check.init,check.step,report.draw,ay.silence
+    test_t generator.song,music.init,music.step,music.draw,music.stop
     test_t generator.sound,listen.init,listen.step,listen.draw,listen.stop
-    test_t compare,listen.init,listen.step,listen.draw,listen.stop
+    test_t piano.title,psg_keys.init,piano.step,psg_keys.draw,psg_keys.stop
     test_t generator.name,tone.init,tone.step,tone.draw,ay.silence
     test_t editor.name,ay_edit.init,ay_edit.step,editor.draw,editor.stop
-    test_t generator.song,music.init,music.step,music.draw,ay.silence
+    test_t auto,check.init,check.step,report.draw,ay.silence
+    test_t registers,check.init,check.step,report.draw,ay.silence,2
+    test_t address,check.init,check.step,report.draw,ay.silence,3
+    test_t ts,check.init,check.step,report.draw,ay.silence,4
+    test_t compare,listen.init,listen.step,listen.draw,listen.stop,6
     test_t bus.title,bus.init,bus.step,bus.draw,ay.silence
+    test_t config,check.init,check.step,report.draw,ay.silence,1
     dw 0
 options:
     option_t core.device_name,ay.mode,3,modes

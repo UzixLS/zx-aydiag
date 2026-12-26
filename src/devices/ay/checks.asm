@@ -190,11 +190,6 @@ bits:
     inc hl
     djnz .loop
     ret
-patterns:
-    db 0,#ff,#55,#aa,1,2,4,8,16,32,64,128
-    db #fe,#fd,#fb,#f7,#ef,#df,#bf,#7f
-patterns_end:
-
 ; Clear all registers, change just one and read every neighbour.
 addresses:
     ld d,0

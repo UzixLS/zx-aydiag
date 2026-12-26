@@ -1,5 +1,5 @@
 """Keyboard-to-OUT tests for the write-only register editors."""
-from machine import Root, Spectrum, saa_writes
+from machine import Menu, Root, Spectrum, saa_writes
 
 
 def trace(z, start=0):
@@ -27,7 +27,7 @@ def saa_editor():
         if pro:
             z.option()
         z.out.clear()
-        z.choose(3)
+        z.choose(Menu.EDITOR)
         addr, data = (0xfffd,0xbffd) if pro else (0x01ff,0x00ff)
         assert z.saa_selected == pro
         assert 'WRITE ONLY' in z.screen() and 'Read' not in z.screen()
@@ -77,7 +77,7 @@ def dac_editor():
     for profile, ports in enumerate(profiles):
         z.dac_menu(profile)
         z.out.clear()
-        z.choose(2)
+        z.choose(Menu.EDITOR)
         assert 'WRITE ONLY' in z.screen() and 'Read' not in z.screen()
         sides = {1:'Mono',2:'A left     B right',4:'A/B left   C/D right'}
         assert sides[len(ports)] in z.screen()
@@ -104,15 +104,15 @@ def dac_editor():
 
     # The editor writes every port independently of the generator's mask.
     z.dac_menu(7)
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     for k in 'AAAAAPP ':
         z.press(k)
     assert z.val('dac.channels') == 2
-    z.choose(2)
+    z.choose(Menu.EDITOR)
     z.press('A')
     z.press('P')
     z.press(' ')
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     assert z.val('dac.channels') == 2
 
 
@@ -127,7 +127,7 @@ def ula_editor():
             if pin == 3:
                 z.option()
             z.out.clear()
-            z.choose(3)
+            z.choose(Menu.EDITOR)
             assert 'WRITE ONLY' in z.screen() and f'Bit {pin}' in z.screen()
             high = border | (1 << pin)
             for value in (255,0,24 ^ (1 << pin),1 << pin):

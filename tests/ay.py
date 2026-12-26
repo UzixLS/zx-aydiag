@@ -1,5 +1,5 @@
 """Faults that a simple model with a single read/write path cannot cover."""
-from machine import Root, Spectrum
+from machine import Menu, Root, Spectrum
 
 
 class Readback(Spectrum):
@@ -47,7 +47,7 @@ def signatures():
     z = Readback()
     z.yamaha = {1}
     z.choose(Root.AY)
-    z.choose(1)
+    z.choose(Menu.CONFIG)
     assert 'AY-3-891x' in z.screen() and 'YM2149' in z.screen()
     assert '1F 0F/0F 0F/0F 15' in z.screen() and 'KC89C72?' not in z.screen()
     assert 'FF 1F/1F FF/0F' in z.screen() and 'AVR-AY?' not in z.screen()
@@ -58,7 +58,7 @@ def signatures():
     z = Spectrum()
     z.yamaha = {1}
     z.choose(Root.AY)
-    z.choose(1)
+    z.choose(Menu.CONFIG)
     assert 'FF KC89C72?' in z.screen() and 'FF/FF FF AVR-AY?' in z.screen()
 
     # The #1F test still identifies Yamaha with masked #FF on both reads.
@@ -69,13 +69,13 @@ def signatures():
     z = Spectrum(1, masked_ff)
     z.yamaha = {0}
     z.choose(Root.AY)
-    z.choose(1)
+    z.choose(Menu.CONFIG)
     assert 'YM2149' in z.screen() and '1F 1F/1F 0F/0F' in z.screen()
 
     # A single inconsistent channel must not decide the family.
     z = Spectrum(1, lambda op,c,r,v: 31 if op=='read' and r == 3 and v == 15 else v)
     z.choose(Root.AY)
-    z.choose(1)
+    z.choose(Menu.CONFIG)
     assert 'UNKNOWN' in z.screen()
 
 
@@ -87,7 +87,7 @@ def extended_probe():
         z.choose(Root.AY)
         z.option(3)
         assert 'RESET ONCE' in z.screen()
-        z.choose(0)
+        z.choose(Menu.AUTO)
         for _ in range(35):
             z.frame()
         assert not any(r == 13 and v >= 0xa0 for _,r,v in z.writes)
@@ -95,7 +95,7 @@ def extended_probe():
         z.psg[0][0] = 123
         z.psg[0][7] = 0x76
         z.option(2)
-        z.choose(1)
+        z.choose(Menu.CONFIG)
         assert ('AY8930' in z.screen()) == banks
         assert not z.mode and not z.val('model.arm') and z.psg[0][0] == 123
         assert z.psg[0][7] == 0x76
@@ -118,7 +118,7 @@ def extended_probe():
         for chip, (period, mixer, shape) in zip(z.psg, [(123,0x76,9), (101,0x85,12)]):
             chip[0], chip[7], chip[13] = period, mixer, shape
         z.writes.clear()
-        z.choose(1)
+        z.choose(Menu.CONFIG)
         assert z.screen().count('AY8930') == (2 if armed else 0)
         assert not z.val('check.errors', 2)
         assert [(p[0],p[7],p[13]) for p in z.psg] == [(123,0x76,9), (101,0x85,12)]
@@ -135,7 +135,7 @@ def probe_faults():
         for missing in (0, 1):
             def fault(op, chip, reg, value):
                 return 255 if op == 'read' and (chip == missing or reg == bad) else value
-            for kind in (0, 1, 2, 3):
+            for kind,phase in ((Menu.AUTO,3), (Menu.CONFIG,1), (Menu.REGISTERS,2), (Menu.ADDRESS,3)):
                 z = Spectrum(fault=fault)
                 z.choose(Root.AY)
                 z.choose(kind)
@@ -148,8 +148,7 @@ def probe_faults():
                 assert z.val('check.badchip') == 2-missing
                 assert z.val('check.badreg') == bad
                 assert z.val('check.expected') == 0x55 and z.val('check.actual') == 255
-                if kind != 1:
-                    assert z.val('check.phase') == (kind or 3)
+                assert z.val('check.phase') == phase
 
     # Even a transient read error in discovery must survive a successful retry.
     def once(op, chip, reg, value):
@@ -159,7 +158,7 @@ def probe_faults():
         return value
     z = Spectrum(fault=once)
     z.choose(Root.AY)
-    z.choose(1)
+    z.choose(Menu.CONFIG)
     assert z.val('check.delta') == 1 and 'FIRST ERROR' in z.screen()
 
 
@@ -168,17 +167,18 @@ def mixer_guard():
         return 255 if op == 'read' else value
 
     for mode in range(3):
-        for kind in range(11):
+        for kind in range(12):
             z = Spectrum(fault=unreadable)
             z.choose(Root.AY)
             for _ in range(mode):
                 z.option()
             z.choose(kind)
-            if kind == 7:
+            if kind == Menu.GENERATOR:
                 z.press('!')
-            for _ in range(85 if kind <= 4 else 3):
+            digital = kind in (Menu.AUTO, Menu.CONFIG, Menu.REGISTERS, Menu.ADDRESS, Menu.TURBOSOUND)
+            for _ in range(85 if digital else 3):
                 z.frame()
-            if kind <= 4:
+            if digital:
                 assert 'PASS' not in z.screen() and z.val('check.errors', 2)
             z.press(' ')
             assert [psg[7] for psg in z.psg] == [0x40,0x80]
@@ -193,7 +193,7 @@ def mixer_guard():
         return value
     z = Spectrum(fault=unstable)
     z.choose(Root.AY)
-    z.choose(0)
+    z.choose(Menu.AUTO)
     for _ in range(85):
         z.frame()
     assert z.psg[0][7] == 0x40 and z.val('check.delta') == 128
@@ -201,27 +201,27 @@ def mixer_guard():
 
 
 def selector_scope():
-    for kind in range(11):
+    for kind in range(12):
         z = Spectrum()
         z.psg[1][8] = 13
         saved = z.psg[1].copy()
         z.choose(Root.AY)
         z.option()  # SINGLE
         z.choose(kind)
-        if kind == 7:
+        if kind == Menu.GENERATOR:
             z.press('!')
         for _ in range(35):
             z.frame()
         z.press(' ')
         selected = any(p == 0xfffd and v == 0xfe for _,p,v in z.out)
-        assert selected == (kind == 4)  # Only the explicit TurboSound test.
-        if kind != 4:
+        assert selected == (kind == Menu.TURBOSOUND)  # Only the explicit TurboSound test.
+        if kind != Menu.TURBOSOUND:
             assert all(c == 0 for c,_,_ in z.writes)
             assert z.psg[1] == saved
 
 
 def repeat_unavailable():
-    for count, kind in [(0,5), (1,6), (0,9)]:
+    for count, kind in [(0,Menu.SOUND), (1,Menu.COMPARE), (0,Menu.MUSIC)]:
         z = Spectrum(count)
         z.choose(Root.AY)
         z.option(2)

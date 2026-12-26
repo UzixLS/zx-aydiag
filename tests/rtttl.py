@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import sys
 
-from machine import BUILD, Root, Spectrum
+from machine import Menu, BUILD, Root, Spectrum
 
 sys.path.insert(0, str(Path('tools').resolve()))
 from add_music import add_tracks
@@ -18,8 +18,6 @@ def rtttl_pitch():
         for key in ('!', 'K', '^'):
             z = Spectrum(period=frame)
             z.choose(Root.ULA)
-            z.press('A')
-            z.press('A')
             z.frame('!')
             assert z.val('synth.actual',2) == 349
             duration = z.val('synth.duration',2)
@@ -75,7 +73,7 @@ def rtttl_songs():
             z.mount((BUILD/'main.trd').read_bytes())
             z.mem[z.labels['disk_mode']] = 1
         z.choose(Root.ULA)
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         check_song(z, GRAVITY, 83, 211)
         if disk:
             assert z.val('playlist.count') == 2 and 'GRAVITY.RTT' in z.screen()
@@ -95,7 +93,7 @@ def custom_song(data):
     z.mount(disk)
     z.mem[z.labels['disk_mode']] = 1
     z.choose(Root.ULA)
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     z.press('O')
     assert 'USER.RTT' in z.screen() and z.val('playlist.valid')
     return z

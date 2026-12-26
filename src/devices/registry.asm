@@ -1,8 +1,15 @@
     include "ay/driver.asm"
-    include "ay/model.asm"
-    include "ay/checks.asm"
-    include "ay/report.asm"
-    include "ay/bus.asm"
+    ; Shared with the GS link test in bank 1.
+    module check
+patterns:
+    db 0,#ff,#55,#aa,1,2,4,8,16,32,64,128
+    db #fe,#fd,#fb,#f7,#ef,#df,#bf,#7f
+patterns_end:
+
+    endmodule
+    module bus
+title: db "Data bus test",0
+    endmodule
     include "ay/sound.asm"
     include "ay/editor.asm"
     include "ay/music.asm"
@@ -13,6 +20,9 @@
     include "dac/editor.asm"
     include "saa1099/module.asm"
     include "saa1099/editor.asm"
+    include "saa1099/piano.asm"
+    include "dac/listen.asm"
+    include "dac/piano.asm"
     include "midi/resident.asm"
     include "banked.asm"
     IFDEF TEST_DEVICE
@@ -21,7 +31,7 @@
 no_options: dw 0
 psg_ports: db "#FFFD #BFFD",0     ; shared AY and TSFM Pro interface
 registry:
-    device_t psg_menu.name,psg_menu.tests,psg_menu.options,core.noop,core.noop,psg_menu.menu_ports
+    device_t psg_menu.name,psg_menu.tests,psg_menu.options,banked.enter,playlist.home,psg_menu.menu_ports
     device_t ula.name,ula.tests,ula.options,core.noop,core.noop,ula.menu_ports
     device_t outputs.name,outputs.tests,outputs.options,core.noop,core.noop,outputs.menu_ports
     device_t saa.name,saa.tests,saa.options,core.noop,core.noop,saa.menu_ports

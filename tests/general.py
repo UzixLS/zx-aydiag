@@ -1,5 +1,5 @@
 """GS firmware protocol and two Z80s connected by the actual command/data flags."""
-from machine import BUILD, Spectrum, Root, CSimulator
+from machine import Menu, BUILD, Spectrum, Root, CSimulator
 from pathlib import Path
 
 
@@ -20,6 +20,7 @@ class Card:
         self.pending = []
         self.transfer = None
         self.streams = []
+        self.volume = [0]*4
         self.fx = []
         self.rom = True
         self.corrupt = self.lost = self.no_response = False
@@ -57,7 +58,8 @@ class Card:
             self.flags &= 128
             self.agent_calls += 1
         else:
-            assert 6 <= port <= 9 and value == 0
+            assert 6 <= port <= 9 and value < 64
+            self.volume[port-6] = value
 
     def status(self):
         if self.running and not self.no_response:
@@ -186,22 +188,22 @@ def hardware_gs():
     z = NativeGS()
     z.choose(Root.GS)
     assert not z.card.commands
-    z.choose(0)
+    z.choose(Menu.GS_AUTO)
     assert 'OK' in z.screen() and not z.card.launches
     z.press(' ')
-    z.choose(1)
+    z.choose(Menu.GS_CONFIG)
     assert all(t in z.screen() for t in ('Version 1.10', '1008', '992', '31'))
     z.card.ram[0x130] = 0
     z.press('!')
     assert 'UNKNOWN' in z.screen()
     z.press(' ')
-    z.choose(2)
+    z.choose(Menu.SOUND)
     for _ in range(141):
         z.frame()
     assert z.card.fx == list(range(4)) and z.card.commands[-1] == 0x3a
     assert len(z.card.streams[0]) == 4096 and len(set(z.card.streams[0])) == 32
     z.press(' ')
-    z.choose(3)
+    z.choose(Menu.MUSIC)
     for _ in range(500):
         if z.val('core.finished'):
             break
@@ -212,7 +214,7 @@ def hardware_gs():
     z.press(' ')
     z.mount((BUILD/'main.trd').read_bytes())
     z.mem[z.labels['disk_mode']] = 1
-    z.choose(3)
+    z.choose(Menu.MUSIC)
     z.press('P')
     for _ in range(80):
         z.frame()
@@ -235,7 +237,7 @@ def hardware_gs():
         score[offset:offset+2] = bytes.fromhex(effect)
     z.mem.banks[4][:len(score)] = score
     z.choose(Root.GS)
-    z.choose(3)
+    z.choose(Menu.MUSIC)
     for _ in range(40):
         if z.val('general.active') != 1:
             break
@@ -265,7 +267,7 @@ def hardware_gs():
 
     z = BusyGS(period=567264)
     z.choose(Root.GS)
-    z.choose(3)
+    z.choose(Menu.MUSIC)
     for _ in range(40):
         z.frame()
     assert z.busy_until and z.val('general.row') and not z.val('core.finished')
@@ -276,7 +278,7 @@ def hardware_gs():
         z = NativeGS()
         z.card.status = lambda: flags
         z.choose(Root.GS)
-        z.choose(0)
+        z.choose(Menu.GS_AUTO)
         assert z.val('core.finished') == 2 and 'no ACK' in z.screen()
         z.press(' ')
         assert not z.card.launches and 0xf3 not in z.card.commands
@@ -288,7 +290,7 @@ def hardware_gs():
     slot = z.disk.index(b'PASO    MOD',0,2048)
     z.disk[(z.disk[slot+15]*16+z.disk[slot+14])*256+42] ^= 1
     z.choose(Root.GS)
-    z.choose(3)
+    z.choose(Menu.MUSIC)
     assert 'Invalid file' in z.screen() and not z.card.commands
     z.press('P')
     assert z.card.streams == [] and 0xf3 in z.card.commands
@@ -302,11 +304,11 @@ def gs_link():
         z.choose(Root.GS)
         if repeat:
             z.option()
-        z.choose(4)
+        z.choose(Menu.GS_BUS)
         assert not z.card.commands and 'RAM will be erased' in z.screen()
         z.press(' ')
         assert not z.card.commands
-        z.choose(4)
+        z.choose(Menu.GS_BUS)
         z.card.injection = (0x08,0x20) if repeat else None
         z.press('!')
         assert z.card.running and z.card.launches == 1
@@ -333,7 +335,7 @@ def gs_link():
     for problem in ('corrupt', 'signature', 'lost', 'no_response', 'watchdog'):
         z = NativeGS()
         z.choose(Root.GS)
-        z.choose(4)
+        z.choose(Menu.GS_BUS)
         card = z.card
         if problem == 'corrupt':
             card.corrupt = True
@@ -358,7 +360,7 @@ def gs_link():
     # Loss of the ROM on automatic completion must not count as success.
     z = NativeGS()
     z.choose(Root.GS)
-    z.choose(4)
+    z.choose(Menu.GS_BUS)
     z.press('!')
     z.card.lost = True
     for _ in range(140):
@@ -366,9 +368,161 @@ def gs_link():
     assert z.val('core.finished') == 2 and 'RESET GS REQUIRED' in z.screen()
     z = Spectrum()
     z.choose(Root.GS)
-    for kind in range(5):
+    for kind in range(7):
         z.choose(kind)
-        if kind == 4:
+        if kind in (Menu.GS_BUS, Menu.GENERATOR):
             z.press('!')
         assert z.val('core.finished') == 2
         z.press(' ')
+
+
+def gs_synth():
+    z = NativeGS()
+    z.choose(Root.GS)
+    z.choose(Menu.PIANO)
+    card = z.card
+    cpu = card.cpu
+
+    def until(pc):
+        cpu.trace(cpu.registers[24],pc,160,0,0,None,None,None,None,None)
+        assert cpu.registers[24] == pc
+
+    def samples(hz):
+        # Observe each actual LD A,(BC) in the card CPU, including the
+        # address driving its DAC. Check the phase change between ticks.
+        start = z.labels['gs_audio.agent.sample']
+        stride = z.labels['gs_audio.agent.voice_size']
+        until(start)
+        traces = [[] for _ in range(4)]
+        for _ in range(64):
+            begin = cpu.registers[25]
+            for i,f in enumerate(hz):
+                slot = start+2+i*stride
+                before = int.from_bytes(card.ram[slot+1:slot+3],'little')
+                until(slot+stride-1)
+                phase = int.from_bytes(card.ram[slot+1:slot+3],'little')
+                step = (phase-before)&65535
+                assert abs(step*37500/65536-f) < 0.3
+                assert cpu.registers[2] == 0x60+i and cpu.registers[3] == phase>>8
+                traces[i].append(cpu.registers[0])
+            until(start)
+            assert cpu.registers[25]-begin == 320
+        return traces
+
+    z.frame('ASDF')
+    assert all(card.volume)
+    traces = samples([262,294,330,349])
+    assert len(set(map(bytes,traces))) == 4
+    z.frame('ADF')
+    assert list(map(bool,card.volume)) == [True,False,True,True]
+    samples([262,0,330,349])
+    z.press(' ')
+    assert card.rom and not card.running and not any(card.volume)
+
+    z.choose(Menu.GENERATOR)
+    assert not card.running
+    z.press('!')
+    assert card.running and card.launches == 2
+    assert card.volume == [48,0,0,0]
+    samples([1000,0,0,0])
+    for shape in range(6):
+        if shape:
+            z.press('P')
+        wave = bytes(card.ram[0x6000:0x6100])
+        assert wave*4 == bytes(card.ram[0x6000:0x6400])
+        assert wave == bytes(z.mem[z.labels['synth.wave']:z.labels['synth.wave']+256])
+        if shape == 4:
+            start = z.labels['gs_audio.agent.noise']
+            until(start)
+            begin = cpu.registers[25]
+            until(start)
+            assert cpu.registers[25]-begin == 320
+        elif shape == 5:
+            assert set(wave) == {128}
+        elif shape == 1:
+            assert set(wave) == {64,192}
+        else:
+            assert len(set(wave)) > 90
+    z.press('P')
+    z.press('A')
+    for f in (1,31,440,1000,11733,16000):
+        z.place(z.labels['gs_gen.frequency'],(f-1).to_bytes(2,'little'))
+        z.press('P')
+        assert z.val('synth.actual',2) == f
+        samples([f,0,0,0])
+    for _ in range(4):
+        z.press('A')
+    z.press('O')
+    assert all(card.volume)
+    z.press('A')
+    z.press('P')
+    seen = []
+    for _ in range(160):
+        if not seen or seen[-1] != card.volume:
+            seen.append(card.volume[:])
+        z.frame()
+    assert [v.index(48) for v in seen] == [0,1,2,3]
+    assert all(sum(v) == 48 for v in seen)
+    for k in 'AA!':
+        z.press(k)
+    assert not card.running and 'Spacing' in z.screen()
+    z.press('!')
+    assert card.running and all(card.volume)
+    samples([31]*4)
+    z.press('!')
+    z.press('P')
+    samples([40]*4)
+    z.press(' ')
+    assert not card.running and 'SETUP >' in z.screen()
+    z.press(' ')
+    assert 'Ports' in z.screen() and 14 not in card.commands
+    for test in (Menu.PIANO,Menu.GENERATOR):
+        z = NativeGS()
+        z.card.corrupt = True
+        z.choose(Root.GS)
+        z.choose(test)
+        if test == Menu.GENERATOR:
+            z.press('!')
+        assert not z.card.launches and 'verify failed' in z.screen()
+        assert z.val('core.finished') == 2
+
+    # Losing the ROM on the final frequency must not report DONE or repeat.
+    z = NativeGS()
+    z.choose(Root.GS)
+    z.option()
+    z.choose(Menu.GENERATOR)
+    for k in 'AAAAAAAA!!':
+        z.press(k)
+    z.card.lost = True
+    z.place(z.labels['sweep.to'],(31).to_bytes(2,'little'))
+    z.mem[z.labels['sweep.left']] = 1
+    z.frame()
+    assert z.val('core.finished') == 2 and 'RESET GS REQUIRED' in z.screen()
+    assert 'DONE' not in z.screen() and 'RUNNING' not in z.screen()
+    z.frame()
+    assert z.card.launches == 1
+
+    # Stop can also fail at either transition between the two panels.
+    for entering in (False,True):
+        z = NativeGS()
+        z.choose(Root.GS)
+        z.choose(Menu.GENERATOR)
+        for k in ('!AAAAAAAA' if entering else 'AAAAAAAA!!'):
+            z.press(k)
+        assert z.card.running
+        z.card.lost = True
+        z.press('!' if entering else ' ')
+        assert z.val('core.finished') == 2 and 'RESET GS REQUIRED' in z.screen()
+        assert 'Signal generator' in z.screen()
+        z.press(' ')
+        assert z.val('core.state') == 1
+
+    # Space is read directly from the matrix when A masks it.
+    z = NativeGS()
+    z.choose(Root.GS)
+    z.choose(Menu.PIANO)
+    z.frame('A')
+    z.card.lost = True
+    z.frame('A ')
+    assert 'RESET GS REQUIRED' in z.screen()
+    assert z.val('core.state') == 1 and 'ENTER Repeat' not in z.screen()

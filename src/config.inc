@@ -27,6 +27,7 @@ init    word
 step    word
 draw    word
 stop    word
+kind    byte 0       ; device-defined operation, independent of list order
     ENDS
 
     ; A sweep borrows a generator's route. prepare is called once,

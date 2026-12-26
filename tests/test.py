@@ -1,6 +1,6 @@
 """Headless integration checks. Only the disk BIOS and external hardware are mocked."""
 import sys
-from machine import BUILD, Root, Spectrum, saa_writes
+from machine import Menu, BUILD, Root, Spectrum, saa_writes
 from editors import saa_editor, dac_editor, ula_editor
 from dac_music import standalone_mod, multichannel_wav, wav_disk
 from rtttl import GRAVITY, rtttl_pitch, rtttl_songs, rtttl_files
@@ -10,14 +10,16 @@ from midi import (midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_
                   midi_piano, midi_songs, midi_events_test, midi_bad_files)
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
-from general import hardware_gs, gs_link
+from general import hardware_gs, gs_link, gs_synth
+from piano import keyboards, dac_sound
 from chips import chip_probes, chip_tones, chip_editors, chip_songs, chip_timing, chip_failures, conversion
 from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
 from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
 
 
-AY_BUS, AY_DEVICE, AY_STEREO, AY_REPEAT = range(10,14)
+AY_BUS = Menu.BUS
+AY_DEVICE, AY_STEREO, AY_REPEAT = range(12,15)
 
 
 def finish(z, budget=150):
@@ -47,7 +49,24 @@ def disk_help():
     z = Spectrum()
     for device in range(z.val('core.split')):
         z.choose(device)
+        assert z.val('core.count') <= 16
+        expected = ['Music test', 'Sound test', 'Piano']
+        if device != Root.MIDI:
+            expected.append('Signal generator')
+        if device not in (Root.MIDI, Root.GS):
+            expected.append('Register editor')
+        if device == Root.AY:
+            expected += ['Auto test', 'Register test', 'Address test', 'TurboSound test',
+                         'Channel comparison', 'Data bus test', 'Configuration']
+        elif device == Root.GS:
+            expected += ['Auto test', 'Data bus test', 'Configuration']
+        elif device == Root.MIDI:
+            expected += ['Channel test', 'Manual control']
+        elif device in (Root.TSFM, Root.SID, Root.OPL3):
+            expected.append('Auto test')
         rows = z.screen().splitlines()
+        assert [r.strip() for r in rows[5:5+z.val('core.split')]] == expected
+        assert rows[22] == 'Q/A Move   SPACE Back   ENTER Go' and 'Back' not in rows[23]
         heading = rows[2].strip()
         section = source.split('\n'+heading+'\n', 1)[1].split('\n\n', 1)[0]
         for row in rows[5:5+z.val('core.split')]:
@@ -99,7 +118,7 @@ def boot_read_errors(disk, basic, sector):
             assert bytes(z.mem[0x5c3d:0x5c3f]) == bytes([0x42,0x5e])
             assert z.val('disk_mode') and 'MIDI OUT' in z.screen()
             z.choose(Root.MIDI)
-            z.choose(2)
+            z.choose(Menu.MUSIC)
             assert 'BLUES2.MID' in z.screen() and z.val('playlist.valid')
 
 
@@ -132,14 +151,14 @@ def boot():
         z.until('core.loop')
         assert z.screen() == ref.screen() and z.mem[0xc000:end] == ref.mem[0xc000:end]
         z.choose(Root.MIDI)
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         assert 'Blues2' in z.screen() and z.val('smf.position',2) > 22
         z.press(' ')
         z.press(' ')
 
         for profile in (0,4,6):
             z.dac_menu(profile)
-            z.choose(1)
+            z.choose(Menu.MUSIC)
             assert 'pleasure_to_paso' in z.screen() and z.val('playlist.valid')
             z.frame()
             assert z.val('mod_player.row') == 1
@@ -147,7 +166,7 @@ def boot():
             z.press(' ')
             assert z.mem[0x5b5c] == 16
         z.choose(Root.AY)
-        z.choose(9)
+        z.choose(Menu.MUSIC)
         for _ in range(150):
             z.frame()
         assert any(c==1 and 8<=r<=10 and v for c,r,v in z.writes)
@@ -189,12 +208,12 @@ def boot():
     midi = (BUILD/'midi.bin').read_bytes()
     assert bytes(z.mem.banks[1][:len(midi)]) == midi
     z.choose(Root.MIDI)
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     assert 'BLUES2.MID' in z.screen() and z.val('playlist.valid')
     z.press(' ')
     z.press(' ')
     z.dac_menu(0)
-    z.choose(1)
+    z.choose(Menu.MUSIC)
     z.frame()
     assert 'PASO.MOD' in z.screen() and z.val('mod_player.row') == 1
     z.press(' ')
@@ -206,7 +225,7 @@ def boot():
         z.disk[slot:slot+8] = b'Live Set'
         z.disk[slot+8:slot+11] = z.disk[i+8:i+11].lower()
         z.choose(0)
-        z.choose(9)
+        z.choose(Menu.MUSIC)
         assert title in z.screen() and 'Ziutek' in z.screen(), z.screen()
         assert z.val('playlist.count') == 2
         assert z.val('playlist.valid')
@@ -221,7 +240,7 @@ def boot():
         z.disk[slot] = 1
     z.disk[1040] = 1
     z.choose(0)
-    z.choose(9)
+    z.choose(Menu.MUSIC)
     assert 'No matching' in z.screen()
     z.press(' ')
     silent(z)
@@ -277,7 +296,7 @@ def registers():
                                   (2,'stuck',3,True), (2,'alias',3,True), (2,'missing',1,False)):
         z = Spectrum(n,fault)
         z.choose(0)
-        z.choose(0)
+        z.choose(Menu.AUTO)
         finish(z)
         assert z.val('ay.active') == active
         assert bool(z.val('check.errors',2)) == fail, z.screen()
@@ -300,10 +319,10 @@ def registers():
         z.choose(0)
         z.choose(AY_DEVICE)
         z.choose(AY_DEVICE)
-        z.choose(0)
+        z.choose(Menu.AUTO)
         finish(z)
         assert z.val('check.errors',2) > 0
-    for kind in (1,2,3,4):
+    for kind in (Menu.CONFIG, Menu.REGISTERS, Menu.ADDRESS, Menu.TURBOSOUND):
         z = Spectrum()
         z.choose(0)
         z.choose(kind)
@@ -316,7 +335,7 @@ def registers():
     z = Spectrum(2,'stuck')
     z.choose(0)
     z.choose(AY_REPEAT)
-    z.choose(2)
+    z.choose(Menu.REGISTERS)
     finish(z)
     n = z.val('check.errors',2)
     z.frame()
@@ -324,7 +343,7 @@ def registers():
     assert z.val('check.errors',2) == 2*n and z.val('check.passes',2) == 2
     z.press(' ')
     assert 'FIRST ERROR' not in z.screen()
-    z.choose(2)
+    z.choose(Menu.REGISTERS)
     assert z.val('check.passes',2) == 0
     z.press(' ')
     silent(z)
@@ -339,7 +358,7 @@ def families():
             for r in (1,3,5):
                 z.psg[i][r] = r + (128 if i in ym else 0)
         z.choose(0)
-        z.choose(1)
+        z.choose(Menu.CONFIG)
         for i,t in enumerate(types):
             assert z.mem[z.labels['model.types']+i] == t
             assert ['-', 'AY-3-891x','YM2149'][t] in z.screen().splitlines()[8+i]
@@ -349,14 +368,14 @@ def families():
         assert not any(r>=14 for _,r,_ in z.writes)
     z = Spectrum(1, lambda op,c,r,v:v|32 if r==3 and op=='read' else v)
     z.choose(0)
-    z.choose(1)
+    z.choose(Menu.CONFIG)
     assert 'UNKNOWN' in z.screen()
     for repeat in (False, True):
         z = Spectrum()
         z.choose(0)
         if repeat:
             z.choose(AY_REPEAT)
-        z.choose(1)
+        z.choose(Menu.CONFIG)
         z.fault = 'missing'
         z.yamaha = {0}
         if repeat:
@@ -376,7 +395,7 @@ def bus_phases():
     for chips in (1,2):
         z = Spectrum(chips)
         z.choose(Root.AY)
-        assert z.val('core.split') == 11 and 'I/O stress' not in z.screen()
+        assert z.val('core.split') == 12 and 'I/O stress' not in z.screen()
         assert z.screen().count('Data bus test') == 1
         for _ in range(AY_BUS):
             z.press('A')
@@ -511,7 +530,7 @@ def bus_colours():
             z.choose(Root.THEME)
         z.choose(Root.AY)
         z.option(2)
-        z.choose(AY_BUS)
+        z.choose(Menu.BUS)
         green, red, yellow = [z.val('theme.current.'+role) for role in ('success','error','warning')]
 
         def cells():
@@ -539,7 +558,7 @@ def bus_colours():
             assert cells() == result+[green,green]
         assert z.val('check.errors',2) == 4 and z.val('check.badpass',2) == 2
         z.press(' ')
-        z.choose(AY_BUS)
+        z.choose(Menu.BUS)
         finish(z,550)
         assert cells() == [green]*4
 
@@ -547,7 +566,7 @@ def bus_colours():
 def manual():
     z = Spectrum()
     z.choose(0)
-    z.choose(8)
+    z.choose(Menu.EDITOR)
     z.press('P')
     assert z.psg[0][0] == 1 and 'R0    01   01    00000001' in z.screen()
     z.press('!')
@@ -575,7 +594,7 @@ def manual():
     z.press('P')
     assert z.psg[1][14] == 16
     z.press(' ')
-    z.choose(7)
+    z.choose(Menu.GENERATOR)
     assert 'STOPPED' in z.screen()
     z.press('!')
     assert z.psg[0][8] == 10 and z.psg[0][7] == 0x7e
@@ -598,7 +617,7 @@ def manual():
     silent(z)
 
 
-    z.choose(7)
+    z.choose(Menu.GENERATOR)
     for i in range(5,15):
         assert z.screen().splitlines()[i][18] != ' '
     for _ in range(9):
@@ -619,7 +638,7 @@ def manual():
 
 def listening():
     for wiring,order in ((0,[0,2,1]),(1,[0,1,2])):
-        for kind in (5,6):
+        for kind in (Menu.SOUND,Menu.COMPARE):
             z = Spectrum()
             z.choose(0)
             if wiring:
@@ -645,7 +664,7 @@ def listening():
                     pitches.add(int.from_bytes(z.psg[chip][2*c:2*c+2], 'little'))
                 z.frame()
             assert z.val('core.finished')
-            if kind == 5:
+            if kind == Menu.SOUND:
                 assert seen == [(i,s,c) for i in range(2) for s in range(5) for c in order]
                 assert levels == set(range(16)) and len(pitches) == 60
             else:
@@ -657,7 +676,7 @@ def music():
     for n, name in [(1,'LyraII8 (1991)'), (2,'LYRA II part 8 (2009)')]:
         z = Spectrum(n)
         z.choose(0)
-        z.choose(9)
+        z.choose(Menu.MUSIC)
         assert name in z.screen()
         length = finish(z,13000)
         assert length > 5000
@@ -678,13 +697,13 @@ def pt3_contexts():
     def trace(chips, module):
         z = Spectrum(chips, simulator=CCMIOSimulator)
         z.dac_menu(0)
-        z.choose(0)
+        z.choose(Menu.GENERATOR)
         z.press('!')
         z.press(' ')
         z.press(' ')
         z.place(z.labels['dual_song' if chips == 2 else 'single_song'], module)
         z.choose(Root.AY)
-        z.choose(9)
+        z.choose(Menu.MUSIC)
         z.writes.clear()
         for _ in range(512):
             z.until('music.step')
@@ -714,7 +733,7 @@ def saa():
             z.option()
             assert 'Device          TSFM Pro' in z.screen()
             assert 'Ports           #FFFD #BFFD' in z.screen()
-        z.choose(0)
+        z.choose(Menu.GENERATOR)
         assert 'Ports' not in z.screen() and 'Device' not in z.screen()
         assert not z.out
         z.press('!')
@@ -725,13 +744,13 @@ def saa():
         z.out.clear()
         z.press(' ')
         assert not z.out
-        z.choose(1)
+        z.choose(Menu.SOUND)
         finish(z,510)
         assert [(r,v) for r,v in saa_writes(z,pro) if r<6 and v] == [
             (r, v) for r in range(6) for v in (9,144)]
         z.press(' ')
         z.out.clear()
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         assert finish(z,7000) > 4000
         writes = saa_writes(z,pro)
         assert {r for r,v in writes if r<6 and v} == set(range(6))
@@ -742,7 +761,7 @@ def saa():
         z.press(' ')
         assert z.val('core.state') == 1
         z.out.clear()
-        z.choose(0)
+        z.choose(Menu.GENERATOR)
         for _ in range(7):
             z.press('A')
         z.press('!')
@@ -757,12 +776,12 @@ def saa():
         z.choose(Root.SAA)
         assert z.val('saa.device') == pro
         z.out.clear()
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         z.press(' ')
         saa_writes(z,pro)
         z.option(1)  # Repeat starts a fresh SAA session on each pass.
         z.out.clear()
-        z.choose(1)
+        z.choose(Menu.SOUND)
         finish(z,510)
         saa_writes(z,pro)
         z.out.clear()
@@ -775,12 +794,12 @@ def saa():
             z.out.clear()
             z.option()
             assert 'Ports           #01FF #00FF' in z.screen() and not z.out
-            z.choose(1)
+            z.choose(Menu.SOUND)
             z.press(' ')
             saa_writes(z,False)
         z.press(' ')
         z.choose(Root.AY)
-        z.choose(2)
+        z.choose(Menu.REGISTERS)
         finish(z)
         assert z.writes and z.val('check.errors',2) == 0
 
@@ -796,7 +815,7 @@ def saa_meters():
         z.choose(Root.SAA)
         if night:
             z.option()
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         rows = z.screen().splitlines()
         assert ('TSFM Pro' if night else 'SAM #xxFF') in rows[5]
         assert 'LEFT' in rows[7] and 'RIGHT' in rows[7]
@@ -831,7 +850,7 @@ def saa_meters():
                 row = z.screen().splitlines()[9]
                 assert row[1]+row[29] == f'{n:X}{15-n:X}'
         z.press(' ')
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         # Even with screen contention the decoder, writes and painting
         # must finish before the next interrupt on a stock 128K.
         for frame in range(5900):
@@ -856,7 +875,7 @@ def etracker_groups():
         z.choose(Root.SAA)
         z.mem.roms[1][0] = byte
         z.out.clear()
-        z.choose(2)
+        z.choose(Menu.MUSIC)
         z.press(' ')
         traces.append(saa_writes(z, False))
     assert traces[0] == traces[1]
@@ -867,8 +886,8 @@ def etracker_groups():
         pro = bool(channel % 2)
         if pro:
             z.option()
-        for _ in range(2):
-            z.press('Q' if pro else 'A')
+        for _ in range(z.val('core.selected')):
+            z.press('Q')
         z.out.clear()
         z.frame('!')
         # Substitute one row after INIT. Only one track requests envelope
@@ -886,7 +905,7 @@ def etracker_groups():
 
 
 def playlists():
-    for device, test, entry in [(Root.ULA,2,b'GRAVITY RTT'),(Root.DAC,1,b'MONO    WAV'),(Root.SAA,2,b'AGAIN   ETC')]:
+    for device, entry in [(Root.ULA,b'GRAVITY RTT'),(Root.DAC,b'MONO    WAV'),(Root.SAA,b'AGAIN   ETC')]:
         z = Spectrum()
         z.mount(wav_disk())
         z.mem[z.labels['disk_mode']] = 1
@@ -896,7 +915,7 @@ def playlists():
         z.disk[slot:slot+16] = z.disk[first:first+16]
         z.disk[slot:slot+8] = b'New song'
         z.out.clear()
-        z.choose(test)
+        z.choose(Menu.MUSIC)
         assert z.val('playlist.valid') and z.val('playlist.count') == (3 if device == Root.ULA else 2)
         if device == Root.DAC:
             z.frame()
@@ -922,7 +941,7 @@ def playlists():
     z.choose(Root.ULA)
     z.option()  # Load a replacement RTTTL on Tape Out.
     z.out.clear()
-    z.choose(2)
+    z.choose(Menu.MUSIC)
     assert {v for _,p,v in z.out if p & 255 == 254} == {7, 15}
     assert z.val('synth.actual',2)==440
     n = z.val('synth.duration',2)+280
@@ -945,7 +964,7 @@ def disk_tracks():
     disk, names = add_tracks(wav_disk(), files)
     assert names == ['LYRAII-2.PT3','LYRA8M-2.TS','AGAIN-2.ETC','GRAVITY-.RTT','MONO-2.WAV']
     original = [b'LYRAII8 PT3',b'LYRA8MIXTS ',b'AGAIN   ETC',b'GRAVITY RTT',b'MONO    WAV']
-    for i, (device, kind) in enumerate([(Root.AY,9),(Root.AY,9),(Root.SAA,2),(Root.ULA,2),(Root.DAC,1)]):
+    for i, device in enumerate([Root.AY,Root.AY,Root.SAA,Root.ULA,Root.DAC]):
         z = Spectrum(1 if i==0 else 2)
         z.mount(disk)
         z.mem[z.labels['disk_mode']] = 1
@@ -954,7 +973,7 @@ def disk_tracks():
         start = (disk[p+15]*16+disk[p+14])*256
         z.disk[start:start+220] = bytes(220)
         z.choose(device)
-        z.choose(kind)
+        z.choose(Menu.MUSIC)
         assert not z.val('playlist.valid') and 'Invalid file' in z.screen()
         z.press('O')
         assert z.val('playlist.valid') and names[i] in z.screen()
@@ -995,7 +1014,7 @@ def track_names():
     z.mount(disk)
     z.mem[z.labels['disk_mode']] = 1
     z.dac_menu(0)
-    z.choose(1)
+    z.choose(Menu.MUSIC)
     assert z.val('playlist.count') == 2 and 'MD1.wAv' in z.screen()
     z.press('P')
     assert 'NEXT.WAV' in z.screen() and z.val('playlist.valid')
@@ -1014,7 +1033,7 @@ def pcm_banks():
     z.mem[z.labels['disk_mode']] = 1
     z.choose(Root.DAC)
     sp, err = z.r[12], z.mem[0x5c3d:0x5c3f]
-    z.choose(1)
+    z.choose(Menu.MUSIC)
     assert 'Invalid file' in z.screen() and not z.val('playlist.valid')
     assert z.mem[0x5b5c] == 16 and z.val('playlist.bank') == 0
     assert z.r[12] == sp and z.r[27] == 2 and z.mem[0x5c3d:0x5c3f] == err
@@ -1026,14 +1045,14 @@ def pcm_banks():
     z.mount(wav_disk())
     z.mem[z.labels['disk_mode']] = 1
     z.dac_menu(6)
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     for _ in range(5):
         z.press("A")
     z.press("P")  # Generator only has B enabled.
     z.press("A")
     z.press("P")
     z.press(" ")
-    z.choose(1)
+    z.choose(Menu.MUSIC)
     assert 'ABCD' in z.screen() and z.val('dac.scan') == 1
     assert z.val('dac.channels') == 1
     z.out.clear()
@@ -1043,7 +1062,7 @@ def pcm_banks():
     assert z.val('core.state') == 1 and z.val('playlist.bank') == 0
     z.frame()
     z.disk[z.disk.index(b'MONO    WAV',0,2048)] = 1
-    z.choose(1)
+    z.choose(Menu.MUSIC)
     assert 'No matching files' in z.screen() and ' Hz' not in z.screen()
 
     # A WAV from an external disk may not have passed through the importer.
@@ -1055,7 +1074,7 @@ def pcm_banks():
         start = (z.disk[i+15]*16+z.disk[i+14])*256
         z.disk[start+24:start+32] = hz.to_bytes(4, 'little')*2
         z.choose(Root.DAC)
-        z.choose(1)
+        z.choose(Menu.MUSIC)
         if hz==11025:
             assert 'Invalid file' in z.screen()
             assert not z.val('playlist.valid')
@@ -1076,7 +1095,7 @@ def open_sweep(z, device, tape=False):
     z.choose(device)
     if tape:
         z.option()
-    z.choose(7 if device == Root.AY else 0)
+    z.choose(Menu.GENERATOR)
     for _ in range(z.val("fields.count")-1):
         z.press("A")
     assert "SETUP >" in z.screen()
@@ -1118,7 +1137,7 @@ def sweep_controls():
     # Even non-periodic shapes keep gain and bias when Sweep uses sine.
     z = Spectrum()
     z.dac_menu(7)
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     for field, val in [('waves.shape',5), ('waves.amplitude',0), ('waves.offset',160),
                        ('dac.channels',14), ('dac.scan',1)]:
         z.mem[z.labels[field]] = val
@@ -1323,26 +1342,26 @@ def cadence(trace, cycles=250):
 def menu_ports():
     # The same read-only row belongs to every device menu, in both palettes.
     cases = [
-        (Root.AY,  7, 'PSG',       ['#FFFD #BFFD']*3),
-        (Root.ULA, 0, 'Frequency', ['#FE.4', '#FE.3']),
-        (Root.DAC, 0, 'Waveform',  ['FB','DD','B3 (cmd BB)','DF','0F 4F','FB 4F',
+        (Root.AY, 'PSG',       ['#FFFD #BFFD']*3),
+        (Root.ULA, 'Frequency', ['#FE.4', '#FE.3']),
+        (Root.DAC, 'Waveform',  ['FB','DD','B3 (cmd BB)','DF','0F 4F','FB 4F',
                                    '0F 1F 4F 5F','F1 F3 F9 FB']),
-        (Root.SAA, 0, 'Channel',   ['#01FF #00FF','#FFFD #BFFD']),
+        (Root.SAA, 'Channel',   ['#01FF #00FF','#FFFD #BFFD']),
     ]
     for night, text, value in [(False,0x38,0x39), (True,7,6)]:
-        for device, generator, first, ports in cases:
+        for device, first, ports in cases:
             z = Spectrum()
             if night:
                 z.choose(Root.THEME)
             z.out.clear()
             z.choose(device)
-            assert not z.out
+            assert all(p == 0x7ffd for _,p,_ in z.out)
             for port in ports:
                 expected = ('  Ports           '+port).ljust(32)
                 assert z.screen().splitlines()[3] == expected
                 assert z.mem[0x5800+3*32+2] == text
                 assert z.mem[0x5800+3*32+18] == value
-                z.choose(generator)
+                z.choose(Menu.GENERATOR)
                 panel = z.screen()
                 assert not any(word in panel for word in ('Ports','Device','#FE.','#FFFD','#01FF'))
                 assert panel.splitlines()[5][2:].startswith(first) and z.val('fields.index') == 0
@@ -1369,7 +1388,7 @@ def device_selection():
     assert 'Device          Pentagon/ATM' in z.screen()
     z.option()
     assert 'Device          Scorpion' in z.screen()
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     assert 'Device' not in z.screen() and 'Ports' not in z.screen()
     assert 'Waveform        SINE' in z.screen()
     z.press('P')
@@ -1382,7 +1401,7 @@ def device_selection():
     z.option()
     assert 'Device          Beeper  ' in z.screen() and 'Repeat          ON' in z.screen()
     assert not any(v & 24 for _,p,v in z.out if p & 255 == 254)
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     z.out.clear()
     z.press('!')
     assert {v for _,p,v in z.out if p == 0xfffe} == {7, 23}
@@ -1400,7 +1419,7 @@ def ula():
             if bit == 8:
                 z.option()
             assert 'Device          '+name in z.screen() and 'Ports           '+pin in z.screen()
-            z.choose(0)
+            z.choose(Menu.GENERATOR)
             assert name not in z.screen() and pin not in z.screen()
             assert 'Frequency  Hz' in z.screen()
             z.out.clear()
@@ -1409,7 +1428,7 @@ def ula():
             assert {v for _,p,v in z.out if p == 0xfffe} == {border, border|bit}
             z.press(' ')
             assert z.out[-1][2] == border
-            for kind in (1,2):
+            for kind in (Menu.SOUND,Menu.MUSIC):
                 z.out.clear()
                 z.choose(kind)
                 assert name in z.screen() and pin not in z.screen()
@@ -1433,7 +1452,7 @@ def dac():
         expected = 'B3 (cmd BB)' if idx == 2 else ' '.join(f'{port:02X}' for port in ports)
         assert z.screen().splitlines()[3].strip() == 'Ports           '+expected
         assert z.mem[0x5800+3*32+18] == 0x39
-        z.choose(0)
+        z.choose(Menu.GENERATOR)
         assert not z.out
         assert 'Ports' not in z.screen() and 'Device' not in z.screen()
         for _ in range(5):
@@ -1457,7 +1476,7 @@ def dac():
     z = Spectrum()
     z.choose(Root.THEME)
     z.dac_menu(7)
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     for _ in range(5):
         z.press('A')
     for _ in range(4):
@@ -1477,7 +1496,7 @@ def dac():
     z.option()
     assert z.screen().splitlines()[3].strip() == 'Ports           FB'
     assert 'Device          Pentagon/ATM' in z.screen()
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     assert not z.out and z.val('dac.channels') == 0
     z.press('!')
     assert {p for _,p,_ in z.out} == {0xfffb}
@@ -1485,7 +1504,7 @@ def dac():
     for wave in range(7):
         z = Spectrum()
         z.choose(Root.DAC)
-        z.choose(0)
+        z.choose(Menu.GENERATOR)
         for _ in range(wave):
             z.press('P')
         z.out.clear()
@@ -1526,7 +1545,7 @@ if __name__ == '__main__':
                   playlists, disk_tracks, track_names, pcm_banks, standalone_mod, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, rtttl_songs, rtttl_files,
                   menu_ports, device_selection, ula,
-                  dac, gs_covox, hardware_gs, gs_link, chip_probes, chip_tones,
+                  dac, dac_sound, keyboards, gs_covox, hardware_gs, gs_link, gs_synth, chip_probes, chip_tones,
                   chip_editors, chip_songs, chip_timing, chip_failures, conversion, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

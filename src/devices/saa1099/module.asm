@@ -3,9 +3,10 @@
     module saa
 name: db "SAA1099",0
 tests:
-    test_t generator.name,init,step,draw,stop
-    test_t generator.sound,channels,next,show,stop
     test_t generator.song,song,play,saa_view.draw,stop
+    test_t generator.sound,channels,next,show,stop
+    test_t piano.title,saa_keys.init,piano.step,piano.draw,saa_keys.stop
+    test_t generator.name,init,step,draw,stop
     test_t editor.name,saa_edit.init,editor.step,editor.draw,editor.stop
     dw 0
 options:
@@ -252,6 +253,9 @@ play:
 sweep_driver: sweep_t core.noop,saa_tone,stop,0,31,7800,31,6300
 saa_tone:
     ld de,(sweep.nominal)
+    call tune
+    jr tuned
+tune:
     ld hl,0
     ld bc,15625
     xor a
@@ -287,6 +291,8 @@ saa_tone:
     ld a,e
     cpl
     ld l,a
+    ret
+tuned:
     ld de,(saa.pitch)
     push de
     ld (saa.pitch),a

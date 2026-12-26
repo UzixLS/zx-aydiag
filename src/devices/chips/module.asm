@@ -1,10 +1,11 @@
     module chip
 tests:
-    test_t psg_menu.auto,probe.init,probe.step,probe.draw,stop
+    test_t generator.song,stream.init,stream.step,stream.draw,stop
     test_t generator.sound,listen_init,listen_step,listen_draw,listen_stop
+    test_t piano.title,chip_keys.init,piano.step,piano.draw,chip_keys.stop
     test_t generator.name,init,step,draw,stop
     test_t editor.name,regview.init,regview.step,editor.draw,editor.stop
-    test_t generator.song,stream.init,stream.step,stream.draw,stop
+    test_t psg_menu.auto,probe.init,probe.step,probe.draw,stop
     dw 0
 sid_options:
     option_t core.device_name,sid.device,2,sid.devices

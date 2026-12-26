@@ -27,7 +27,7 @@ Press **Enter** to start, then **Enter** again to hold the current tone. Use **O
 
 Read **Calculated Hz** for the frequency the chip can produce at its assumed clock. Two nearby settings can select the same hardware period. If pitch differs throughout the range, check the board clock and CPU speed. For SID, choose **SID clock** before measuring.
 
-Turbo Sound FM, SID and OPL3 support manual sweeps from 20 to 3,000 Hz. The recording tool supports the four modes below.
+Turbo Sound FM, SID and OPL3 support manual sweeps from 20 to 3,000 Hz. General Sound covers 1 to 16,000 Hz on the selected outputs and starts at 31 Hz by default. Starting a GS sweep clears the card’s RAM. The recording tool supports the four modes below.
 
 ## Record and plot a sweep
 

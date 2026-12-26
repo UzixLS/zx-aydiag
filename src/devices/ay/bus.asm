@@ -2,7 +2,6 @@
 ; write twice without another data write. Disagreement is evidence of an
 ; unstable transaction, not proof of which end of the bus is at fault.
     module bus
-title: db "Data bus test",0
 regs: db 0,2,4,11,12
 reg_count equ $-regs
 burst: db 0

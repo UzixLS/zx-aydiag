@@ -1,5 +1,5 @@
 """Exercise the actual ZX port protocol with a delayed GS command latch."""
-from machine import BUILD, Spectrum
+from machine import Menu, BUILD, Spectrum
 from dac_music import wav_disk
 
 
@@ -58,7 +58,7 @@ def gs_covox():
         z.dac_menu(2)
         assert 'B3 (cmd BB)' in z.screen() and not z.commands
         if mode in ('generator','sweep'):
-            z.choose(0)
+            z.choose(Menu.GENERATOR)
             if mode == 'sweep':
                 for _ in range(z.val('fields.count')-1):
                     z.press('A')
@@ -69,12 +69,12 @@ def gs_covox():
                 z.press(key)
             assert z.commands == [14]
         elif mode == 'editor':
-            z.choose(2)
+            z.choose(Menu.EDITOR)
             for key in '!5A':
                 z.press(key)
             assert z.samples == [128,90]
         else:
-            z.choose(1)
+            z.choose(Menu.MUSIC)
             assert z.val('playlist.valid')
             for _ in range(384):  # Paso has six orders of 64 rows
                 if z.val('core.finished'):
@@ -90,7 +90,7 @@ def gs_covox():
     # DAC, then clear the warning on an acknowledged restart.
     z = Spectrum()
     z.dac_menu(2)
-    z.choose(0)
+    z.choose(Menu.GENERATOR)
     z.press('!')
     assert 'GS no ACK' in z.screen() and z.val('synth.running')
     assert len({v for _,p,v in z.out if p == DATA}) > 64

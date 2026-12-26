@@ -1,5 +1,10 @@
     module music
+; PT3 owns bank 0 during playback. Restore the diagnostic bank on exit.
+stop:
+    call ay.silence
+    jp banked.enter
 init:
+    call playlist.home
     call ay.probe
     ld a,(ay.active)
     or a
