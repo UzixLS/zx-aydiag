@@ -14,6 +14,7 @@
     include "saa1099/module.asm"
     include "saa1099/editor.asm"
     include "midi/resident.asm"
+    include "banked.asm"
     IFDEF TEST_DEVICE
     include "tests/device.asm"
     ENDIF

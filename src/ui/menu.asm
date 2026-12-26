@@ -40,7 +40,7 @@ show:
     jr .footer
 .root:
     ld a,(core.count)
-    cp 10
+    cp 12
     call c,art.intro
 .footer:
     INK theme.current.cursor

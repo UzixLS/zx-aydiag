@@ -193,6 +193,8 @@ filtered:
     jr z,.aligned
     inc a
 .aligned:
+    or a
+    jp z,exit_load
     cp 129                      ; keep the MOD player in bank 6 intact
     jp nc,exit_load
     cp (ix+13)
@@ -231,9 +233,9 @@ filtered:
     ld a,1
     ld (valid),a
     jp exit_load
-; File data occupies banks 0/4. Indices 2 and 3 select MOD and MIDI code.
+; File data occupies banks 0/4. Indices 2..4 select MOD, MIDI/GS and synth code.
 bank: db 0
-banks: db #10,#14,#16,#11
+banks: db #10,#14,#16,#11,#17
 home:
     ld a,(bank)
     or a

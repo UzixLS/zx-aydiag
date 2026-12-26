@@ -235,7 +235,7 @@ def navigation():
         z.press(up)
         z.press(act)
         assert z.val('theme.index') == 1 and z.val('core.selected') == Root.THEME
-        assert 'NIGHT' in z.screen() and z.mem[0x5800+11*32+2] == 0x28
+        assert 'NIGHT' in z.screen() and z.mem[0x5800+(6+Root.THEME)*32+2] == 0x28
         z.press(left)
         z.press(act)
         assert z.val('core.state') == 1
@@ -252,7 +252,7 @@ def navigation():
     z.press('^ ')
     assert z.val('core.state') == 0
     z = Spectrum(binary='test')
-    dummy = Root.MIDI + 1  # Extra registry entry before the root options.
+    dummy = Root.THEME  # Extra registry entry before the root options.
     z.choose(dummy)
     assert 'Ports' not in z.screen()
     z.press("P")
@@ -1311,7 +1311,7 @@ def menu_ports():
 def device_selection():
     z = Spectrum()
     assert z.screen().count('Beeper / Tape Out') == 1
-    assert z.val('core.split') == 5
+    assert z.val('core.split') == Root.THEME
     z.choose(Root.ULA)
     assert 'Device          Beeper' in z.screen()
     z.out.clear()
