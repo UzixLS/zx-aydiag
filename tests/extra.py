@@ -8,7 +8,7 @@ def themes():
         if night:
             z.choose(Root.THEME)
         z.out.clear()
-        for device, count in enumerate([11, 4, 3, 4, 5, 5]):
+        for device, count in enumerate([11, 4, 3, 4, 5, 4, 5, 4, 4]):
             z.choose(device)
             ports = z.screen().splitlines()[3]
             assert 'Ports' in ports

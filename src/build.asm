@@ -33,6 +33,12 @@ music_tail:
 midi_end:
     db #ff
     assert $ <= #10000
+    page 7
+    org #c000
+    incbin "build/chips.bin"
+synth_end:
+    db #ff
+    assert $ <= #10000
     page 6
     org #c000
     incbin "build/mod.bin"
@@ -73,27 +79,23 @@ boot:
 .enter:
     di
     ld sp,ramtop
-    ; A failed read can advance the TR-DOS cursor. Retry both blocks
+    ; A failed read can advance the TR-DOS cursor. Retry all blocks
     ; from the sector following the BASIC loader, even after a partial read.
     ld de,(#5cf4)
 .retry:
     push de
     ld a,#16
-    ld (#5b5c),a
-    ld bc,#7ffd
-    out (c),a
     ld hl,begin
     ld b,(disk_end-begin+255)/256
     call .read
     jr nz,.failed
     ld a,#11
-    ld (#5b5c),a
-    ld bc,#7ffd
-    out (c),a
-    ld hl,#c000
-    ld de,(#5cf4)
     ld b,(midi_end-#c000+255)/256
-    call .read
+    call .bank
+    jr nz,.failed
+    ld a,#17
+    ld b,(synth_end-#c000+255)/256
+    call .bank
     jr nz,.failed
     pop de
     ld a,1
@@ -101,7 +103,7 @@ boot:
     jp main
 
 .failed:
-    ; Neither block is trusted yet. Draw directly from the 48K ROM font.
+    ; Retry from the first block. Draw directly from the 48K ROM font.
     ld de,.message
     ld c,4
 .letter:
@@ -141,9 +143,17 @@ boot:
     pop de
     jp .retry
 .message:
-    db "Disk error   ENTER Retry"
+    db "Disk error ENTER Retry"
 .message_end:
+.bank:
+    ld de,(#5cf4)
+    ld hl,#c000
 .read:
+    ld (#5b5c),a
+    push bc
+    ld bc,#7ffd
+    out (c),a
+    pop bc
     include "platform/read_sectors.inc"
     ret
     db #0d
@@ -155,6 +165,8 @@ boot:
     savetrd "main.trd",&"boot.B",begin,disk_end-begin
     page 1
     savetrd "main.trd",&"boot.B",#c000,midi_end-#c000
+    page 7
+    savetrd "main.trd",&"boot.B",#c000,synth_end-#c000
     page 0
     savetrd "main.trd","LYRAII8.PT3",#c000,dual_song-#c000  ; trdext3-ok
     savetrd "main.trd","LYRA8MIX.TS",dual_song,saa_song-dual_song  ; trdext3-ok

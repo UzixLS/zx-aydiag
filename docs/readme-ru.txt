@@ -125,6 +125,16 @@ Piano   A S D F G H J K - белые клавиши.
   W E T Y U - чёрные. O/P меняют октаву.
   ENTER - Panic. SPACE - стоп и выход.
 
+Turbo Sound FM
+Auto test   Таймеры, BUSY, выбор чипа.
+Sound test  Шесть каналов, операторы
+  и алгоритмы двух YM2203.
+Signal generator  Тембр, частота, Sweep.
+Register editor   O/P в строке Bank
+  меняет группу регистров и чип.
+  NO READBACK - нет надёжного ответа.
+  При проблемах попробуйте 3.5 МГц.
+
 General Sound
 Auto test       Связь через BB и B3.
 Configuration   Версия ROM и память.
@@ -136,3 +146,17 @@ Data bus test   ENTER загрузит код в GS
   Repeat ON - до SPACE. Счётчики ошибок
   и обменов в HEX. При RESET GS REQUIRED
   перезапустите плату.
+
+SID
+Device  #xxCF или порты AY с выбором FC.
+Auto test  OSC3 и ENV3 при чтении.
+Sound test  Три голоса, формы, фильтры.
+Signal generator  ADSR, ширина, Sweep.
+Register editor  O/P на Bank - группа.
+
+OPL3
+Auto test   Проверка таймеров YMF262.
+Sound test  18 каналов, 6 пар, стерео,
+  формы волн и ударные.
+Signal generator  2-op, 4-op и Sweep.
+Register editor  O/P на Bank - группа.

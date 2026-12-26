@@ -162,3 +162,16 @@ midi_end:
     ELSE
     savebin "midi.bin",midi_image,midi_end-midi_image
     ENDIF
+
+    page 7
+    org #c000
+synth_image:
+    include "devices/chips/module.asm"
+synth_end:
+    display "Synth end ",$
+    assert $ < #10000
+    IFDEF TEST_DEVICE
+    savebin "test-chips.bin",synth_image,synth_end-synth_image
+    ELSE
+    savebin "chips.bin",synth_image,synth_end-synth_image
+    ENDIF

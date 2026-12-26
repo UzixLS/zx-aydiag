@@ -124,6 +124,16 @@ Piano   A S D F G H J K are white keys.
   W E T Y U are black. O/P sets octave.
   ENTER Panic. SPACE releases and exits.
 
+Turbo Sound FM
+Auto test   Timers, BUSY and chip select.
+Sound test  Six FM voices, operators
+  and algorithms of two YM2203 chips.
+Signal generator  Patch, pitch and Sweep.
+Register editor   O/P on Bank changes
+  register group and chip.
+  NO READBACK means no reliable reply.
+  Try 3.5 MHz if reads are unreliable.
+
 General Sound
 Auto test       Check BB and B3.
 Configuration   ROM version and RAM.
@@ -135,3 +145,17 @@ Data bus test   ENTER uploads Z80 code
   Repeat ON runs until SPACE. Transfer
   and error counts are hexadecimal.
   RESET GS REQUIRED means reset the card.
+
+SID
+Device  #xxCF or AY ports with FC.
+Auto test   Read OSC3 and ENV3.
+Sound test  Voices, waves and filters.
+Signal generator  ADSR, width and Sweep.
+Register editor  O/P on Bank for groups.
+
+OPL3
+Auto test   Check the two YMF262 timers.
+Sound test  18 channels, 6 pairs,
+  stereo, waveforms and percussion.
+Signal generator  2-op, 4-op and Sweep.
+Register editor  O/P on Bank for groups.

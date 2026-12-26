@@ -11,6 +11,7 @@ from midi import (midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
 from general import hardware_gs, gs_link
+from chips import chip_probes, chip_tones, chip_editors
 from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
 from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
@@ -56,7 +57,7 @@ def disk_help():
 
 
 def boot_read_errors(disk, basic, sector):
-    """Fail either block of boot.B, then let the user retry from its start."""
+    """Fail each block of boot.B, then let the user retry from its start."""
     class FailedRead(Spectrum):
         def write_port(self, r, port, value, offset):
             if port & 255 == 0x37:
@@ -84,7 +85,7 @@ def boot_read_errors(disk, basic, sector):
                     return 0xfe
             return super().read_port(r, port)
 
-    for fail in (1, 2):
+    for fail in (1, 2, 3):
         for trap in (False, True):
             z = FailedRead(load=False)
             z.mount(disk)
@@ -94,8 +95,8 @@ def boot_read_errors(disk, basic, sector):
             z.place(0x5cf4, bytes([sector%16,sector//16]))
             z.r[24] = int.from_bytes(basic[19:21], 'little')
             z.until('core.loop')
-            assert z.polls == 3 and len(z.reads) == fail+2
-            assert z.reads[-2] == (0x16,sector) and z.reads[-1][0] == 0x11
+            assert z.polls == 3 and len(z.reads) == fail+3
+            assert z.reads[-3] == (0x16,sector) and [b for b,_ in z.reads[-2:]] == [0x11,0x17]
             assert bytes(z.mem[0x5c3d:0x5c3f]) == bytes([0x42,0x5e])
             assert z.val('disk_mode') and 'MIDI OUT' in z.screen()
             z.choose(Root.MIDI)
@@ -120,7 +121,7 @@ def boot():
         for bank in range(8):
             z.mem.banks[bank][:] = bytes(ram[bank*16384:(bank+1)*16384])
         for bank,asset in [(4,BUILD.parent/'res/music/paso.mod'), (6,BUILD/'mod.bin'),
-                           (1,BUILD/'midi.bin')]:
+                           (1,BUILD/'midi.bin'), (7,BUILD/'chips.bin')]:
             data = asset.read_bytes()
             assert bytes(z.mem.banks[bank][:len(data)]) == data
         song = (BUILD.parent/'res/music/blues2.mid').read_bytes()
@@ -181,6 +182,8 @@ def boot():
     assert z.screen() == ref.screen() and z.val('disk_mode') == 1
     player = (BUILD/'mod.bin').read_bytes()
     assert bytes(z.mem.banks[6][:len(player)]) == player
+    chips = (BUILD/'chips.bin').read_bytes()
+    assert bytes(z.mem.banks[7][:len(chips)]) == chips
     midi = (BUILD/'midi.bin').read_bytes()
     assert bytes(z.mem.banks[1][:len(midi)]) == midi
     z.choose(Root.MIDI)
@@ -1481,6 +1484,7 @@ if __name__ == '__main__':
                   playlists, disk_tracks, track_names, pcm_banks, standalone_mod, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, rtttl_songs, rtttl_files,
                   menu_ports, device_selection, ula,
-                  dac, gs_covox, hardware_gs, gs_link, themes, timing, live_edit, contention):
+                  dac, gs_covox, hardware_gs, gs_link, chip_probes, chip_tones,
+                  chip_editors, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

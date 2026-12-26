@@ -1,10 +1,29 @@
 ; Resident entry points. Descriptors may refer to banked menus, but their
 ; names, disk filters and playlist cursors must be visible from page 0.
     module banked
+fm: db "Turbo Sound FM",0
 gs: db "General Sound",0
+sid: db "SID",0
+opl: db "OPL3",0
+ym:
+    xor a
+    jr select
+mos:
+    ld a,1
+    jr select
+yamaha:
+    ld a,2
+select:
+    ld (device),a
+    call enter
+    jp chip.restore
+leave:
+    call chip.save
+    jp playlist.home
 enter:
     ld a,4
     jp playlist.page_in
+device: db 0
 tracks: db 0,0,0,0
 formats: db "vgysirvg3mod"
 ; A = stream type, 3 for a native GS module.

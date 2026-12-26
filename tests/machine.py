@@ -16,7 +16,7 @@ MASKS = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255]
 
 
 class Root:
-    AY, ULA, DAC, SAA, MIDI, GS, THEME, EXIT = range(8)
+    AY, ULA, DAC, SAA, MIDI, TSFM, GS, SID, OPL3, THEME, EXIT = range(11)
 
 
 class Spectrum:
@@ -49,6 +49,9 @@ class Spectrum:
             midi = 'midi.bin' if binary == 'main' else 'test-midi.bin'
             player = (BUILD / midi).read_bytes()
             self.mem.banks[1][:len(player)] = player
+            chips = 'chips.bin' if binary == 'main' else 'test-chips.bin'
+            player = (BUILD / chips).read_bytes()
+            self.mem.banks[7][:len(player)] = player
             song = Path('res/music/blues2.mid').read_bytes()
             self.mem.banks[3][:] = song[:16384]
             tail = self.labels['midi_tail'] - 0xc000
