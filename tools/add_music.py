@@ -2,10 +2,14 @@
 import argparse
 from pathlib import Path
 import struct
+if __package__:
+    from . import register_music
+else:
+    import register_music
 
 
-def check_mod(data):
-    """Subset mixed by the Spectrum CPU. Never rewrite the source module."""
+def check_mod(data, *, gs=False):
+    """Validate a native GS module or the stricter Spectrum mixer subset."""
     if data[1080:1084] not in (b'M.K.', b'M!K!', b'4CHN') or not 1 <= data[950] <= 128:
         raise ValueError('Expected a 4-channel MOD with 31 sample slots')
     patterns = max(data[952:1080]) + 1
@@ -15,11 +19,20 @@ def check_mod(data):
         size, tune, volume, start, loop = struct.unpack_from('>HBBHH', data, 42+30*i)
         if not size:
             continue
+        if gs:
+            if tune > 15 or volume > 64 or (loop > 1 and start+loop > size):
+                raise ValueError(f'Invalid GS MOD sample {i+1}')
+            total += 2*size
+            continue
         if tune or volume > 64:
             raise ValueError(f'MOD sample {i+1} needs finetune 0 and volume 0..64')
         if loop > 1 and (loop < 4 or start+loop > size):
             raise ValueError(f'MOD sample {i+1} needs a valid loop of at least 8 bytes')
         total += 2*size
+    if gs:
+        if not total or pcm+total != len(data):
+            raise ValueError('GS MOD sample and pattern lengths disagree with file size')
+        return
     if not 0 < total <= 9728 or pcm+total != len(data):
         raise ValueError('MOD size mismatch or sample data outside 1..9728 bytes')
     for p in set(data[952:952+data[950]]):
@@ -111,8 +124,13 @@ def midi_events(data):
         yield ticks_us // ppqn, message
 
 
-def classify(path, data):
+def classify(path, data, *, gs_mod=False):
     extension = path.suffix.lower()
+    if extension[1:].upper() in register_music.EXT:
+        kind = register_music.validate(data)
+        if extension[1:].upper() != kind:
+            raise ValueError('Stream type and extension disagree')
+        return kind
     maximum = 32768 if extension in ('.wav', '.mod', '.mid') else 16384
     if not 0 < len(data) <= maximum:
         raise ValueError(f'{path} must contain 1..{maximum} bytes')
@@ -136,7 +154,7 @@ def classify(path, data):
             pass
         return 'MID'
     elif extension == '.mod':
-        check_mod(data)
+        check_mod(data, gs=gs_mod)
         return 'MOD'
     elif extension == '.wav':
         if (len(data)>44 and data[:4] == b'RIFF'
@@ -164,7 +182,7 @@ def track_name(stem, extension, names):
     raise ValueError('No free track name')
 
 
-def add_tracks(image, tracks):
+def add_tracks(image, tracks, *, seconds=None, subtune=None, gs_mod=False):
     disk = bytearray(image)
     if len(disk) != 655360 or disk[:9] != b'boot    B' or disk[0x8e7] != 16:
         raise ValueError('Expected an AYDiag 640K TRD')
@@ -176,7 +194,12 @@ def add_tracks(image, tracks):
     added = []
     for path in tracks:
         data = path.read_bytes()
-        extension = classify(path, data)
+        converted = register_music.convert(path, data, seconds, subtune)
+        if converted is not None:
+            data = converted
+            extension = register_music.validate(data)
+        else:
+            extension = classify(path, data, gs_mod=gs_mod)
         sectors = (len(data)+255)//256
         if sectors > free or count >= 128 or disk[count*16]:
             raise ValueError('Not enough free space or no free directory entry')
@@ -197,9 +220,13 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('tracks', type=Path, nargs='+')
+    parser.add_argument('--gs-mod', action='store_true', help='Allow MOD features outside the DAC mixer subset for native GS playback')
+    parser.add_argument('--seconds', type=int, help='VGM/PSID excerpt length (whole VGM or 15 s PSID by default)')
+    parser.add_argument('--subtune', type=int, help='PSID song number, starting at 1')
     args = parser.parse_args()
     try:
-        disk, names = add_tracks(args.source.read_bytes(), args.tracks)
+        disk, names = add_tracks(args.source.read_bytes(), args.tracks, seconds=args.seconds,
+                                 subtune=args.subtune, gs_mod=args.gs_mod)
         with args.output.open('xb') as dest:
             dest.write(disk)
         for path, name in zip(args.tracks, names):

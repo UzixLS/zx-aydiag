@@ -259,6 +259,17 @@ def mod_files():
         assert 'PASO.MOD' in z.screen() and z.val('playlist.valid')
         z.press(' ')
 
+    native = bytearray(data)
+    native[44] = 3
+    path.write_bytes(native)
+    image,_ = add_tracks(disk,[path],gs_mod=True)
+    assert native in image
+    try:
+        add_tracks(disk,[path])
+        raise AssertionError('finetune accepted by software mixer')
+    except ValueError:
+        pass
+
     for extension in ('wav','mod'):
         try:
             classify(BUILD/('too-big.'+extension),bytes(32769))
