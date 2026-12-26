@@ -120,7 +120,12 @@ tune:
     ld a,16
 .div:
     add hl,hl
+    jr nc,.small
+    ; A 37.5 kHz card clock can overflow the doubled remainder.
     or a
+    sbc hl,de
+    jr .one
+.small:
     sbc hl,de
     jr nc,.one
     add hl,de
@@ -134,9 +139,10 @@ tune:
     dec a
     jr nz,.div
     add hl,hl
-    or a
+    jr c,.round
     sbc hl,de
     jr c,.rounded
+.round:
     inc bc
 .rounded:
     ld (delta),bc

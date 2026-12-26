@@ -44,42 +44,64 @@ step:
     call ui.clear
     TEXT 2,2,"GS Data bus test"
     call ui.back
+    ld hl,agent_image
+    ld a,agent_size
+    call launch
+    jp c,fail
+    ld hl,0
+    ld (index),hl
+    ld a,(frames)
+    ld (start_time),a
+    jp core.refresh
+
+; Load and verify either card program at #5000. HL = image, A = size.
+; Return carry with A = fault code. Caller owns shutdown via link.stop.
+image: dw 0
+length: db 0
+launch:
+    ld (image),hl
+    ld (length),a
+    xor a
+    ld (fault),a
     call gsio.probe
-    jp c,timeout
+    jp c,.timeout
     ld a,1
     ld (state),a
     call gsio.restart
-    jp c,timeout
-    ld a,agent_size
+    jp c,.timeout
+    ld a,(length)
     out (#b3),a
     ld a,#14
     call gsio.command
-    jp c,timeout
+    jp c,.timeout
     xor a
     call gsio.put
-    jp c,timeout
+    jp c,.timeout
     ld a,low agent
     call gsio.put
-    jp c,timeout
+    jp c,.timeout
     ld a,high agent
     call gsio.put
-    jp c,timeout
-    ld hl,agent_image
-    ld b,agent_size
+    jp c,.timeout
+    ld hl,(image)
+    ld a,(length)
+    ld b,a
 .send:
     ld a,(hl)
     call gsio.put
-    jp c,timeout
+    jp c,.timeout
     inc hl
     djnz .send
     ld hl,agent
     ld de,verify_buffer
-    ld b,agent_size
+    ld a,(length)
+    ld b,a
     call gsio.read
-    jp c,timeout
-    ld hl,agent_image
+    jp c,.timeout
+    ld hl,(image)
     ld de,verify_buffer
-    ld b,agent_size
+    ld a,(length)
+    ld b,a
 .verify:
     ld a,(de)
     cp (hl)
@@ -90,37 +112,40 @@ step:
     out (#b3),a
     ld a,#13
     call gsio.command
-    jp c,timeout
+    jp c,.timeout
     ld a,high agent
     call gsio.put
-    jp c,timeout
+    jp c,.timeout
     ld a,2
     ld (state),a
     ld a,#5a
     call gsio.query
-    jp c,timeout
+    jp c,.timeout
     cp #a5
-    jr nz,.signature
-    ld hl,0
-    ld (index),hl
-    ld a,(frames)
-    ld (start_time),a
-    jp core.refresh
+    ret z
+    ld a,3
+    scf
+    ret
 .mismatch:
     ld (received),a
     ld a,(hl)
     ld (expected),a
     ld a,2
-    jr fail
-.signature:
-    ld a,3
-    jr fail
+    scf
+    ret
+.timeout:
+    ld a,1
+    scf
+    ret
 timeout:
-    ld hl,timeouts
-    inc (hl)
     ld a,1
 fail:
     ld (fault),a
+    dec a
+    jr nz,.done
+    ld hl,timeouts
+    inc (hl)
+.done:
     jp core.unavailable
 
 stop:
