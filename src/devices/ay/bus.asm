@@ -9,6 +9,10 @@ burst: db 0
 seed: dw 1
 ; Per selector: observed highs, observed lows, mismatches, unequal pairs.
 lines: block 8,0
+; Published failures persist until a complete clean pass. Each PSG
+; contributes one byte to both the live and completed masks.
+current: dw 0
+last: dw 0
 init:
     call check.clear
     ld a,(core.again)
@@ -17,7 +21,7 @@ init:
     ld hl,lines
     ld de,lines+1
     ld (hl),0
-    ld bc,7
+    ld bc,last+2-lines-1
     ldir
     call ay.probe
     ld a,(ay.mode)
@@ -30,6 +34,8 @@ init:
     ld a,3
     ld (ay.active),a
 .start:
+    ld hl,0
+    ld (current),hl
     xor a
     ld (burst),a
     ld a,check.bus_fixed
@@ -114,7 +120,11 @@ step:
     ld hl,check.phase
     ld a,(hl)
     cp check.bus_random
-    jp z,check.done
+    jr nz,.random_phase
+    ld hl,(current)
+    ld (last),hl
+    jp check.done
+.random_phase:
     inc (hl)
     call ay.first
     jp core.refresh
@@ -145,8 +155,27 @@ read:
     pop af
     push af
     xor e
+    jr z,.ok
+    push hl
+    ld hl,current
+    push af
+    ld a,(ay.chip)
+    or a
+    jr z,.mark
+    inc hl
+.mark:
+    pop af
+    or (hl)
+    cp (hl)
+    jr z,.recorded
+    ld (hl),a
+    call core.refresh
+    ld a,(hl)
+.recorded:
+    pop hl
     or (ix+2)
     ld (ix+2),a
+.ok:
     pop af
     ret
 draw:
@@ -166,9 +195,17 @@ draw:
     call report.counters
 .data:
     ld ix,lines
+    ld a,(current)
+    ld hl,last
+    or (hl)
+    ld e,a
     ATXY 5,9
     call display
     ld ix,lines+4
+    ld a,(current+1)
+    ld hl,last+1
+    or (hl)
+    ld e,a
     ATXY 6,9
     call display
     INK theme.current.value
@@ -234,6 +271,10 @@ display:
     jr z,.fail
     ld c,'!'
 .fail:
+    ld a,e
+    and b
+    ld a,(theme.current.warning)
+    jr z,.print
     ld a,(theme.current.error)
 .print:
     ld (ui.ink),a

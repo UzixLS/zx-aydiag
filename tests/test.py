@@ -504,6 +504,46 @@ def bus():
     z.press(' ')
 
 
+def bus_colours():
+    for night in (False, True):
+        z = Spectrum()
+        if night:
+            z.choose(Root.THEME)
+        z.choose(Root.AY)
+        z.option(2)
+        z.choose(AY_BUS)
+        green, red, yellow = [z.val('theme.current.'+role) for role in ('success','error','warning')]
+
+        def cells():
+            return [z.mem[0x5800+(5+chip)*32+9+col] for chip,col in [(0,0),(1,7),(0,7),(1,0)]]
+
+        finish(z,550)
+        assert cells() == [green]*4
+        for faulty, result in [((128,1),[red,red]), ((0,0),[yellow,yellow]),
+                               ((128,0),[red,yellow]), ((0,1),[yellow,red])]:
+            before = cells()
+            z.frame()
+            assert cells() == before
+            masks = list(faulty)
+
+            def once(action,chip,reg,value):
+                if action == 'read' and masks[chip]:
+                    value ^= masks[chip]
+                    masks[chip] = 0
+                return value
+            z.fault = once
+            z.frame()
+            if faulty[0]:
+                assert cells()[0] == red
+            finish(z,550)
+            assert cells() == result+[green,green]
+        assert z.val('check.errors',2) == 4 and z.val('check.badpass',2) == 2
+        z.press(' ')
+        z.choose(AY_BUS)
+        finish(z,550)
+        assert cells() == [green]*4
+
+
 def manual():
     z = Spectrum()
     z.choose(0)
@@ -1477,7 +1517,7 @@ def dac():
 
 
 if __name__ == '__main__':
-    for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, manual,
+    for suite in (boot, disk_help, navigation, registers, families, bus_phases, bus, bus_colours, manual,
                   probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe,
                   saa_editor, dac_editor, ula_editor, listening, music, pt3_contexts, saa, saa_meters, etracker_groups,
                   midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_manual,
