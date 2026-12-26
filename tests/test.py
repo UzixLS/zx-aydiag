@@ -10,6 +10,7 @@ from midi import (midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_
                   midi_piano, midi_songs, midi_events_test, midi_bad_files)
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
+from general import hardware_gs
 from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
 from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
@@ -1480,6 +1481,6 @@ if __name__ == '__main__':
                   playlists, disk_tracks, track_names, pcm_banks, standalone_mod, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, rtttl_songs, rtttl_files,
                   menu_ports, device_selection, ula,
-                  dac, gs_covox, themes, timing, live_edit, contention):
+                  dac, gs_covox, hardware_gs, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

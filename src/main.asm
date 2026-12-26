@@ -153,6 +153,7 @@ midi_size equ #4000+$-midi_tail
 midi_image:
     include "devices/midi/module.asm"
     include "ui/intro.asm"
+    include "devices/gs/module.asm"
 midi_end:
     display "MIDI end ",$
     assert $ < #10000

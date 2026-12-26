@@ -123,3 +123,10 @@ Manual control
 Piano   A S D F G H J K are white keys.
   W E T Y U are black. O/P sets octave.
   ENTER Panic. SPACE releases and exits.
+
+General Sound
+Auto test       Check BB and B3.
+Configuration   ROM version and RAM.
+Sound test      Sample on channels A-D.
+Music test      Native .MOD playback.
+  Sound and music tests reset GS RAM!

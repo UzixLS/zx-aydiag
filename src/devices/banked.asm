@@ -1,6 +1,7 @@
 ; Resident entry points. Descriptors may refer to banked menus, but their
 ; names, disk filters and playlist cursors must be visible from page 0.
     module banked
+gs: db "General Sound",0
 enter:
     ld a,4
     jp playlist.page_in

@@ -124,3 +124,10 @@ Manual control
 Piano   A S D F G H J K - белые клавиши.
   W E T Y U - чёрные. O/P меняют октаву.
   ENTER - Panic. SPACE - стоп и выход.
+
+General Sound
+Auto test       Связь через BB и B3.
+Configuration   Версия ROM и память.
+Sound test      Сэмпл на каналах A-D.
+Music test      Аппаратный .MOD.
+  Звуковые тесты сбрасывают память GS!

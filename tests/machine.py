@@ -16,7 +16,7 @@ MASKS = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255]
 
 
 class Root:
-    AY, ULA, DAC, SAA, MIDI, THEME, EXIT = range(7)
+    AY, ULA, DAC, SAA, MIDI, GS, THEME, EXIT = range(8)
 
 
 class Spectrum:

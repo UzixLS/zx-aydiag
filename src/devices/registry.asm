@@ -26,6 +26,7 @@ registry:
     device_t outputs.name,outputs.tests,outputs.options,core.noop,core.noop,outputs.menu_ports
     device_t saa.name,saa.tests,saa.options,core.noop,core.noop,saa.menu_ports
     device_t midi_io.name,midi.tests,midi.options,midi_io.enter,playlist.home,midi.ports
+    device_t banked.gs,general.tests,general.options,midi_io.enter,playlist.home,general.ports
     IFDEF TEST_DEVICE
     device_t dummy.name,dummy.tests,no_options,core.noop,core.noop
     ENDIF
