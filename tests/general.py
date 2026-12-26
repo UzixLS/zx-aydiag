@@ -1,23 +1,67 @@
-"""Model the GS firmware protocol and command/data flags."""
-from machine import BUILD, Spectrum, Root
+"""GS firmware protocol and two Z80s connected by the actual command/data flags."""
+from machine import BUILD, Spectrum, Root, CSimulator
 from pathlib import Path
 
 
 class Card:
     def __init__(self):
-        self.ram = bytearray(65536)
+        self.border = self.out7ffd = self.outfffd = self.outfe = 0
+        self.cpu = CSimulator(bytearray(65536))
+        self.cpu.set_tracer(self)
+        self.ram = self.cpu.memory
         self.ram[0x130:0x140] = b'Version 1.10    '
         self.flags = 0
         self.cmd = self.data = self.output = 0
+        self.running = False
+        self.agent_calls = 0
+        self.pairs = []
+        self.injection = None
         self.commands = []
         self.pending = []
         self.transfer = None
         self.streams = []
         self.fx = []
         self.rom = True
+        self.corrupt = self.lost = self.no_response = False
+        self.launches = 0
         self.position = 0
+        self.signature = True
+        self.write_byte = None
+
+    def execute(self, steps=56):
+        cpu = self.cpu
+        cpu.trace(cpu.registers[24], 0, steps, 0, 0, None, None, None, None, None)
+        if cpu.registers[24] == 0:
+            self.running = False
+            self.rom = not self.lost
+
+    # The card side. Never implement an echo in Python.
+    def read_port(self, r, port):
+        port &= 255
+        if port == 1:
+            return self.cmd
+        if port == 2:
+            self.flags &= 1
+            return self.data
+        assert port == 4, hex(port)
+        return self.flags | 0x7e
+
+    def write_port(self, r, port, value, offset):
+        port &= 255
+        if port == 3:
+            if not self.signature and self.agent_calls == 0:
+                value ^= 1
+            self.output = value
+            self.flags |= 128
+        elif port == 5:
+            self.flags &= 128
+            self.agent_calls += 1
+        else:
+            assert 6 <= port <= 9 and value == 0
 
     def status(self):
+        if self.running and not self.no_response:
+            self.execute()
         return self.flags | 0x7e if self.rom else 255
 
     def get(self):
@@ -35,19 +79,38 @@ class Card:
     def put(self, value):
         self.data = value
         self.flags |= 128
-        if not self.rom:
+        if self.running or not self.rom:
             return
         if self.transfer is not None:
             self.flags = 0
             self.transfer.append(value)
-        elif self.cmd == 0x18 and self.address_pending:
+            if self.write_byte is not None and len(self.transfer) == self.write_byte+3:
+                size, base = self.transfer[0], int.from_bytes(self.transfer[1:3], 'little')
+                assert not size and base == 0x5000
+                self.ram[base:base+self.write_byte] = self.transfer[3:]
+                if self.corrupt:
+                    self.ram[base+1] ^= 0x40
+                self.transfer = self.write_byte = None
+        elif self.cmd in (0x18, 0x13) and self.address_pending:
             self.flags = 0
             self.address_pending = False
             self.address |= value << 8
+            if self.cmd == 0x13:
+                self.cpu.registers[24] = self.address
+                self.launches += 1
+                self.running = True
 
     def command(self, value):
         self.cmd = value
         self.flags |= 1
+        if self.running:
+            if self.flags & 128:
+                self.pairs.append((self.cmd, self.data))
+            if self.injection and self.agent_calls == 10:
+                self.cmd ^= self.injection[0]
+                self.data ^= self.injection[1]
+                self.injection = None
+            return
         if not self.rom:
             return
         self.commands.append(value)
@@ -59,13 +122,16 @@ class Card:
             self.answer(31)
         elif value in (0x20,0x21):
             self.answer(0, 0xc0 if value == 32 else 0x80, 15)
-        elif value == 0x18:
+        elif value in (0x18,0x13):
             self.address = self.data
             self.address_pending = True
         elif value == 0x1a:
             self.answer(self.ram[self.address])
         elif value == 0x1b:
             self.address += 1
+        elif value == 0x14:
+            self.write_byte = self.data
+            self.transfer = bytearray()
         elif value in (0x30,0x38):
             self.output = 1
         elif value == 0xd1:
@@ -121,7 +187,7 @@ def hardware_gs():
     z.choose(Root.GS)
     assert not z.card.commands
     z.choose(0)
-    assert 'OK' in z.screen()
+    assert 'OK' in z.screen() and not z.card.launches
     z.press(' ')
     z.choose(1)
     assert all(t in z.screen() for t in ('Version 1.10', '1008', '992', '31'))
@@ -213,7 +279,7 @@ def hardware_gs():
         z.choose(0)
         assert z.val('core.finished') == 2 and 'no ACK' in z.screen()
         z.press(' ')
-        assert 0xf3 not in z.card.commands
+        assert not z.card.launches and 0xf3 not in z.card.commands
 
     # A truncated pattern/sample area must be rejected before the GS reset.
     z = NativeGS()
@@ -228,3 +294,81 @@ def hardware_gs():
     assert z.card.streams == [] and 0xf3 in z.card.commands
     z.press(' ')
     assert not z.val('general.reset_needed')
+
+
+def gs_link():
+    for repeat in (False,True):
+        z = NativeGS()
+        z.choose(Root.GS)
+        if repeat:
+            z.option()
+        z.choose(4)
+        assert not z.card.commands and 'RAM will be erased' in z.screen()
+        z.press(' ')
+        assert not z.card.commands
+        z.choose(4)
+        z.card.injection = (0x08,0x20) if repeat else None
+        z.press('!')
+        assert z.card.running and z.card.launches == 1
+        n = z.labels['link.agent_size']
+        base = z.labels['link.agent_image']
+        assert z.card.ram[0x5000:0x5000+n] == bytes(z.mem[base:base+n])
+        for _ in range(300):
+            if z.val('link.passes',2) == 1+repeat:
+                break
+            z.frame()
+        assert z.val('link.passes',2) == 1+repeat
+        assert z.val('link.transactions',4) == (1+repeat)*4372
+        assert z.val('link.rate',2) > 0
+        assert z.val('link.command_errors',4) == z.val('link.data_errors',4) == int(repeat)
+        assert (z.val('link.cmd_mask'),z.val('link.data_mask')) == ((8,32) if repeat else (0,0))
+        assert not z.val('link.timeouts') and not z.val('link.fault')
+        assert z.card.running == repeat
+        patterns = [0,255,85,170]+[1<<i for i in range(8)]+[255^(1<<i) for i in range(8)]
+        assert z.card.pairs[:276] == [(x,x^255) for x in patterns+list(range(256))]
+        assert len(set(z.card.pairs[276:4372])) == 4096
+        z.press(' ')
+        assert not z.card.running and z.card.rom
+        assert z.card.commands[-1] == 0x23
+    for problem in ('corrupt', 'signature', 'lost', 'no_response', 'watchdog'):
+        z = NativeGS()
+        z.choose(Root.GS)
+        z.choose(4)
+        card = z.card
+        if problem == 'corrupt':
+            card.corrupt = True
+        if problem == 'signature':
+            card.signature = False
+        z.press('!')
+        if problem == 'corrupt':
+            assert not card.launches and 'verify failed' in z.screen()
+        elif problem == 'signature':
+            assert not card.running and 'Invalid GS signature' in z.screen()
+        elif problem == 'lost':
+            card.lost = True
+            z.press(' ')
+            assert 'RESET GS REQUIRED' in z.screen()
+        elif problem == 'no_response':
+            card.no_response = True
+            z.frame()
+            assert z.val('core.finished') == 2 and z.val('link.timeouts')
+        else:
+            card.execute(6000000)
+            assert not card.running and card.rom
+    # Loss of the ROM on automatic completion must not count as success.
+    z = NativeGS()
+    z.choose(Root.GS)
+    z.choose(4)
+    z.press('!')
+    z.card.lost = True
+    for _ in range(140):
+        z.frame()
+    assert z.val('core.finished') == 2 and 'RESET GS REQUIRED' in z.screen()
+    z = Spectrum()
+    z.choose(Root.GS)
+    for kind in range(5):
+        z.choose(kind)
+        if kind == 4:
+            z.press('!')
+        assert z.val('core.finished') == 2
+        z.press(' ')

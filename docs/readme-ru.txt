@@ -131,3 +131,8 @@ Configuration   Версия ROM и память.
 Sound test      Сэмпл на каналах A-D.
 Music test      Аппаратный .MOD.
   Звуковые тесты сбрасывают память GS!
+Data bus test   ENTER загрузит код в GS
+  и сотрёт данные платы. SPACE отменяет.
+  Repeat ON - до SPACE. Счётчики ошибок
+  и обменов в HEX. При RESET GS REQUIRED
+  перезапустите плату.

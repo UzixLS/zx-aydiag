@@ -130,3 +130,8 @@ Configuration   ROM version and RAM.
 Sound test      Sample on channels A-D.
 Music test      Native .MOD playback.
   Sound and music tests reset GS RAM!
+Data bus test   ENTER uploads Z80 code
+  and erases GS data. SPACE cancels.
+  Repeat ON runs until SPACE. Transfer
+  and error counts are hexadecimal.
+  RESET GS REQUIRED means reset the card.

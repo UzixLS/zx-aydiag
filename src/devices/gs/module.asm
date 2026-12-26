@@ -5,6 +5,7 @@ tests:
     test_t psg_menu.config,configure,core.finish,report,core.noop
     test_t generator.sound,sound,next,show,stop
     test_t generator.song,song,play,display,stop
+    test_t bus.title,link.init,link.step,link.draw,link.stop
     dw 0
 options:
     option_t core.repeat_name,core.repeat,2,core.boolean
@@ -620,3 +621,4 @@ indicators:
     jr c,.meter
     ret
     endmodule
+    include "link.asm"
