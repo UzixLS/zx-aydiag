@@ -59,6 +59,7 @@ put:
 ; handshake. Sleep between polls so the timeout is independent of CPU speed.
 slow:
     out (#bb),a
+.wait:
     push bc
     ld b,150
 .loop:
@@ -78,6 +79,26 @@ ready:
     call slow
     ret c
     jp pages
+; JP 0 in a native program starts a cold boot. Classic GS ROMs test
+; up to 62 pages (~10 s at 12 MHz). Allow 3 s per 16 pages and keep
+; the same command pending throughout the test. A = ROM page count.
+cold_ready:
+    cp 64
+    jr c,.count
+    ld a,64
+.count:
+    dec a
+    and #30
+    rrca : rrca : rrca : rrca
+    inc a
+    ld b,a
+    xor a
+    out (#bb),a
+.poll:
+    call slow.wait
+    jp nc,pages
+    djnz .poll
+    ret
 ; ROM commands can be delayed by a MOD row. Allow about 55 ms on
 ; every CPU profile, without penalizing an immediate acknowledgement.
 budgets: db 16,16,16,32,64,128

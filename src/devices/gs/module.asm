@@ -7,6 +7,7 @@ tests:
     test_t generator.name,gs_gen.init,gs_gen.step,gs_gen.draw,gs_gen.stop
     test_t psg_menu.auto,configure,core.finish,report,core.noop
     test_t bus.title,link.init,link.step,link.draw,link.stop
+    test_t gs_ram.title,gs_ram.init,gs_ram.step,gs_ram.draw,gs_ram.stop
     test_t psg_menu.config,configure,core.finish,report,core.noop,1
     dw 0
 options:
@@ -624,4 +625,5 @@ indicators:
     ret
     endmodule
     include "link.asm"
+    include "ram.asm"
     include "generator.asm"

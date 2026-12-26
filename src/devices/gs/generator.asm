@@ -51,12 +51,6 @@ pitch:
 failed:
     ld (link.fault),a
     jp core.unavailable
-warning:
-    INK theme.current.error
-    ld a,(link.fault)
-    ld de,link.errors
-    ATXY 19,2
-    jp ui.choice
 timeout:
     ld a,1
     jr failed
@@ -78,7 +72,7 @@ stop equ link.stop
 draw:
     ld a,(link.fault)
     or a
-    jp nz,gs_audio.warning
+    jp nz,link.warning
     jp piano.draw
 step:
     call piano.step
@@ -342,7 +336,7 @@ draw:
     xor a
     call fields.status
     TEXT 20,19,"----"
-    jp gs_audio.warning
+    jp link.warning
 .normal:
     call fields.draw
     INK theme.current.text

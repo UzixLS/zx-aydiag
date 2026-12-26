@@ -8,7 +8,7 @@ Turn the volume down. Register tests can produce clicks. Select **Device** with 
 
 | Test | What to do first |
 |---|---|
-| General Sound **Music test**, **Sound test**, **Piano**, **Signal generator** playback or **Data bus test** | Save any samples and modules you need. These tests reset the card and clear loaded data. |
+| General Sound **Music test**, **Sound test**, **Piano**, **Signal generator** playback, **Data bus test** or **RAM test** | Save any samples and modules you need. These tests reset the card and clear loaded data. |
 | MIDI OUT **Music test** | Save your synth settings. Every track starts with MIDI System Reset, and the player forwards SysEx messages. Use trusted files. |
 | **AY8930 probe → RESET ONCE** | Disconnect sensitive peripherals. Switching banks clears the chip registers, including the port settings. The probe is off by default. |
 | AY **Register editor** | Check what is connected to the I/O ports before changing R7 bits 6–7, RE or RF. Port A may drive RS-232 or MIDI. |
@@ -195,7 +195,7 @@ In the generator, choose a channel or pair with **Mode** and a stereo output wit
 
 ## General Sound
 
-**Save samples and modules before starting playback or the bus test.** Music test, Sound test and Piano reset the card on entry. The generator and its sweep reset the card when you start output. These operations erase loaded data.
+**Save samples and modules before playback, Data bus test or RAM test.** Music test, Sound test and Piano reset the card on entry. The generator and its sweep reset the card when you start output. These operations erase loaded data.
 
 **Piano** and **Signal generator** run on the GS processor. The four outputs are A/B left and C/D right. The generator supports sine, square, triangle and sawtooth tones from 1 to 16,000 Hz, plus noise and DC. Set amplitude, offset and square-wave duty cycle. Choose a channel mask and enable **Scan** to listen to the selected outputs one at a time. **Sweep** uses the whole mask. The pitch calculation assumes a standard 12 MHz GS. Exiting returns control to the card ROM.
 
@@ -214,3 +214,15 @@ Press **Space** to finish the current batch and return to the GS ROM. If **RESET
 | Command and data checks | Native MOD playback |
 |---|---|
 | ![GS transfer counts and error masks](gs-bus.png) | ![Module position and channel levels reported by GS](gs-mod.png) |
+
+### Check GS RAM
+
+Select **RAM test**. At the warning, **Space** cancels without accessing the card. **Enter** resets GS and **erases its RAM**. The card's Z80 writes each pattern across all banks in the ROM page table before reading it back. The four constant fills (`00`, `FF`, `55`, `AA`) exercise the data bits. **PAGE**, **HIGH** and **LOW** use the page number and the two address bytes to reveal mirrored banks and addresses.
+
+The test then moves its code into checked RAM and runs the same patterns over the fixed 16 KiB, including the original code area. **RAM size KiB** includes this system area, so it can exceed the usable memory in **Configuration**. Banks excluded by the ROM are outside the test.
+
+**Invalid GS page map** means AYDiag could not identify the banks safely. **Page mirrors fixed RAM** means a probe write to the selected bank also changed fixed RAM. The test stops before a full write can overwrite its code.
+
+**RAM OK** means the pass completed and the ROM reported the same pages after restart. **GS page map changed** means the ROM found a different count or list of banks. **Repeat ON** continues until the first error or **Space**. Hold **Space** until the current 16 KiB block finishes. Returning to the ROM can take several seconds. If **RESET GS REQUIRED** appears, reset the card manually.
+
+On **RAM ERROR**, note **Page HEX** (or **FIXED**), **Address HEX** and **Pattern**. **Exp/got HEX** shows the expected and actual bytes. **Bad bits HEX** shows their XOR. For example, `00 40` indicates a mismatch on bit 6.

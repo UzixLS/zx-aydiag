@@ -54,22 +54,36 @@ step:
     ld (start_time),a
     jp core.refresh
 
-; Load and verify either card program at #5000. HL = image, A = size.
+; Load and verify a card program at #5000. HL = image, A = size.
 ; Return carry with A = fault code. Caller owns shutdown via link.stop.
 image: dw 0
 length: db 0
+page_count: db 0
 launch:
-    ld (image),hl
-    ld (length),a
+    push af
+    push hl
+    call prepare
+    pop hl
+    pop bc
+    ret c
+    ld a,b
+    jr upload
+
+; The RAM test also needs the ROM page table before taking over the Z80.
+prepare:
     xor a
     ld (fault),a
     call gsio.probe
-    jp c,.timeout
+    jp c,upload.timeout
     ld a,1
     ld (state),a
     call gsio.restart
-    jp c,.timeout
-    ld a,(length)
+    jp c,upload.timeout
+    ld (page_count),a
+    ret
+upload:
+    ld (image),hl
+    ld (length),a
     out (#b3),a
     ld a,#14
     call gsio.command
@@ -148,6 +162,7 @@ fail:
 .done:
     jp core.unavailable
 
+; On a successful restart, return the ROM's new page count in A.
 stop:
     ld a,(state)
     or a
@@ -164,7 +179,8 @@ stop:
     ld a,#f3
     call gsio.command
     halt
-    call gsio.ready
+    ld a,(page_count)
+    call gsio.cold_ready
     jr .check
 .rom:
     call gsio.restart
@@ -314,6 +330,7 @@ draw:
     ld a,(core.finished)
     or a
     jp nz,.stats
+.prompt:
     INK theme.current.warning
     TEXT 6,2,"This test restarts GS."
     TEXT 8,2,"GS RAM will be erased."
@@ -378,6 +395,7 @@ draw:
 .phase:
     ATXY 16,19
     call ui.print
+warning:
     ld a,(fault)
     or a
     ret z

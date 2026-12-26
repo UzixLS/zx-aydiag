@@ -28,6 +28,7 @@ class Card:
         self.position = 0
         self.signature = True
         self.write_byte = None
+        self.page_count = 31
 
     def execute(self, steps=56):
         cpu = self.cpu
@@ -121,7 +122,7 @@ class Card:
             self.pending = []
             self.transfer = None
         elif value == 0x23:
-            self.answer(31)
+            self.answer(self.page_count)
         elif value in (0x20,0x21):
             self.answer(0, 0xc0 if value == 32 else 0x80, 15)
         elif value in (0x18,0x13):
@@ -166,8 +167,8 @@ class NativeGS(Spectrum):
         super().__init__(**kw)
 
     def until(self, label, limit=1200000):
-        # Waiting for the GS boot ROM may sleep for up to 150 interrupts.
-        super().until(label, max(limit, 5000000))
+        # A cold boot can take up to 600 interrupts on a large card.
+        super().until(label, max(limit, 12000000))
 
     def read_port(self, r, port):
         if port & 255 == 0xbb:
@@ -368,12 +369,203 @@ def gs_link():
     assert z.val('core.finished') == 2 and 'RESET GS REQUIRED' in z.screen()
     z = Spectrum()
     z.choose(Root.GS)
-    for kind in range(7):
+    for kind in range(z.val('core.split')):
         z.choose(kind)
-        if kind in (Menu.GS_BUS, Menu.GENERATOR):
+        if kind in (Menu.GS_BUS, Menu.GS_RAM, Menu.GENERATOR):
             z.press('!')
         assert z.val('core.finished') == 2
         z.press(' ')
+
+
+class RamCard(Card):
+    """Port 0 maps a 32 KiB bank. Page 1 shares its upper half with fixed RAM."""
+    def __init__(self, pages=(2,4,5)):
+        super().__init__()
+        self.pages = pages
+        self.boot()
+        self.banks = {p: bytearray(32768) for p in (*pages,1)}
+        self.page = None
+
+    def boot(self):
+        self.page_count = len(self.pages)
+        self.ram[0x4000:0x4001+self.page_count] = bytes((*self.pages,1))
+
+    def execute(self, steps=56):
+        super().execute(steps)
+        if not self.running and self.rom:
+            self.boot()
+
+    def write_port(self, r, port, value, offset):
+        if port & 255:
+            return super().write_port(r, port, value, offset)
+        assert value in self.banks
+        if self.page is not None:
+            self.banks[self.page][:] = self.ram[0x8000:]
+        self.page = value
+        if value == 1:
+            self.banks[1][0x4000:] = self.ram[0x4000:0x8000]
+        self.ram[0x8000:] = self.banks[value]
+
+    def status(self):
+        # The host sleeps a frame between polls of a block command.
+        if self.running and not self.no_response and self.cmd & 0xc0:
+            self.execute(32000)
+        return super().status()
+
+
+def gs_ram():
+    def start(repeat=False, pages=(2,4,5)):
+        z = NativeGS()
+        z.card = RamCard(pages)
+        z.choose(Root.GS)
+        if repeat:
+            z.option()
+        z.choose(Menu.GS_RAM)
+        assert not z.card.commands and 'RAM will be erased' in z.screen()
+        return z
+
+    def run(z, passes=1):
+        for _ in range((z.card.page_count+1)*28*passes):
+            if z.val('core.finished') or z.val('gs_ram.passes',2) == passes:
+                return
+            z.frame()
+        assert z.val('core.finished') or z.val('gs_ram.passes',2) == passes, z.screen()
+
+    z = start()
+    z.press(' ')
+    assert not z.card.commands
+    z.choose(Menu.GS_RAM)
+    z.frame('!')
+    card = z.card
+    assert card.running and '128' in z.screen()
+    # Check every byte after each write, independently of the agent's
+    # readback. A hole in the ROM page list must not be accessed.
+    blocks = [(p,a) for p in (2,4,5) for a in (0x8000,0xc000)] + [(1,0x8000)]
+    for group in (blocks, [(1,0x4000)]):
+        for phase in range(14):
+            for page,base in group:
+                assert z.val('gs_ram.phase') == phase
+                assert z.val('gs_ram.area') == base>>8
+                z.frame()
+                assert card.page == page
+                if phase % 2 == 0:
+                    if phase < 10:
+                        expected = bytes([(0,255,85,170,page)[phase//2]])*16384
+                    elif phase == 10:
+                        expected = b''.join(bytes([h])*256 for h in range(base>>8,(base>>8)+64))
+                    else:
+                        expected = bytes(range(256))*64
+                    assert card.ram[base:base+16384] == expected
+    assert z.val('core.finished') == 1 and 'RAM OK' in z.screen()
+    assert not card.running and card.rom and card.commands[-10:-8] == [0x23,0x18]
+    z.press('!')
+    assert 'RAM will be erased' in z.screen() and card.launches == 1
+    z.press('!')
+    run(z)
+    assert 'RAM OK' in z.screen() and card.launches == 2
+
+    for changed in ((2,4), (2,3,5)):
+        z = start()
+        z.press('!')
+        z.card.pages = changed
+        run(z)
+        assert z.val('core.finished') == 2 and 'GS page map changed' in z.screen()
+        assert 'RAM OK' not in z.screen() and not z.val('general.reset_needed')
+
+    z = start(True)
+    z.press('!')
+    run(z,2)
+    assert z.val('gs_ram.passes',2) == 2 and z.card.launches == 1
+    assert z.card.running and not z.val('core.finished')
+    z.press(' ')
+    assert not z.card.running and z.card.rom
+
+    # A pair of mirrored banks passes all four constant fills.
+    z = start(True)
+    z.card.banks[5] = z.card.banks[2]
+    z.press('!')
+    run(z)
+    assert z.val('core.finished') == 2 and z.val('gs_ram.phase') == 9
+    assert 'RAM ERROR' in z.screen() and 'PAGE' in z.screen()
+    assert '02 05' in z.screen() and z.val('gs_ram.passes',2) == 0
+    z.frame()
+    assert not z.card.running and z.card.launches == 1
+
+    # Mirror either bank half onto fixed RAM. Stop the emulated CPU at
+    # the probe read to make the aliased write visible in fixed RAM.
+    for alias in (0x9100,0xd100):
+        z = start()
+        z.frame('!')
+        if alias == 0xd100:
+            z.frame()
+        card = z.card
+        execute = card.execute
+
+        def mirror_fixed(steps=56):
+            cpu = card.cpu
+            probe = z.labels['gs_ram.agent.probe']
+            cpu.trace(cpu.registers[24],probe,steps,0,0,None,None,None,None,None)
+            if cpu.registers[24] == probe:
+                card.ram[0x5100] = card.ram[alias]
+                card.execute = execute
+
+        card.execute = mirror_fixed
+        z.frame()
+        assert z.val('core.finished') == 2 and 'Page mirrors fixed RAM' in z.screen()
+        assert not card.running and card.rom
+
+    # A full cold boot on a 2 MiB card can take over ten seconds.
+    z = start(pages=range(2,64))
+    z.press('!')
+    status = z.card.status
+    waits = 510
+
+    def cold_boot():
+        nonlocal waits
+        if not z.card.running and z.card.cmd == 0 and waits:
+            waits -= 1
+            return 0x7f
+        return status()
+
+    z.card.status = cold_boot
+    z.press(' ')
+    assert not waits and not z.val('general.reset_needed') and z.card.commands[-1] == 0x23
+
+    # Flip a bit at the end of a bank, and in the original code area
+    # after relocation. Both reports should identify the exact byte.
+    for addr in (0xffff,0x5000):
+        z = start(pages=(2,))
+        z.press('!')
+        for _ in range(56):
+            if z.val('gs_ram.phase') == 1 and (z.val('gs_ram.area') == 0x40) == (addr == 0x5000):
+                break
+            z.frame()
+        if addr == 0xffff:
+            z.card.banks[2][-1] ^= 0x40
+        else:
+            assert z.card.cpu.registers[24] >= 0x8000
+            z.card.ram[addr] ^= 0x40
+        run(z)
+        assert z.val('core.finished') == 2 and not z.card.running
+        rows = z.screen().splitlines()
+        assert 'RAM ERROR' in rows[13]
+        assert [row[19:].strip() for row in rows[14:17]] == [f'{addr:04X}', '00 40', '40']
+
+    for problem in ('map','corrupt','lost'):
+        z = start()
+        if problem == 'map':
+            z.card.ram[0x4001] = 1
+        elif problem == 'corrupt':
+            z.card.corrupt = True
+        z.press('!')
+        if problem == 'lost':
+            z.card.lost = True
+            run(z)
+            assert 'RESET GS REQUIRED' in z.screen() and 'RAM OK' not in z.screen()
+        else:
+            assert not z.card.launches
+            assert ('Invalid GS page map' if problem == 'map' else 'verify failed') in z.screen()
+        assert z.val('core.finished') == 2
 
 
 def gs_synth():

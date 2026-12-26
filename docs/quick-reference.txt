@@ -154,8 +154,8 @@ Auto test   Timers, BUSY and chip select.
   Try 3.5 MHz if reads are unreliable.
 
 General Sound
-Music, Sound, Piano, generator playback
-and Data bus test reset GS and erase RAM.
+Playback, Data bus test and RAM test
+reset GS and erase RAM.
 Music test      Native .MOD playback.
 Sound test      Sample on channels A-D.
 Piano   Four native GS voices.
@@ -166,6 +166,11 @@ Data bus test   ENTER uploads Z80 code
   and erases GS data. SPACE cancels.
   Repeat ON runs until SPACE. Transfer
   and error counts are hexadecimal.
+RAM test    ENTER erases and checks RAM.
+  SPACE cancels or stops after a block.
+  Repeat stops on the first error.
+  Note page, address and Exp/got HEX.
+  Bad bits HEX shows the XOR mask.
   RESET GS REQUIRED means reset the card.
 Configuration   ROM version and RAM.
 

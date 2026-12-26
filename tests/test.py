@@ -10,7 +10,7 @@ from midi import (midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_
                   midi_piano, midi_songs, midi_events_test, midi_bad_files)
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
-from general import hardware_gs, gs_link, gs_synth
+from general import hardware_gs, gs_link, gs_ram, gs_synth
 from piano import keyboards, dac_sound
 from chips import chip_probes, chip_tones, chip_editors, chip_songs, chip_timing, chip_failures, conversion
 from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
@@ -59,7 +59,7 @@ def disk_help():
             expected += ['Auto test', 'Register test', 'Address test', 'TurboSound test',
                          'Channel comparison', 'Data bus test', 'Configuration']
         elif device == Root.GS:
-            expected += ['Auto test', 'Data bus test', 'Configuration']
+            expected += ['Auto test', 'Data bus test', 'RAM test', 'Configuration']
         elif device == Root.MIDI:
             expected += ['Channel test', 'Manual control']
         elif device in (Root.TSFM, Root.SID, Root.OPL3):
@@ -1545,7 +1545,7 @@ if __name__ == '__main__':
                   playlists, disk_tracks, track_names, pcm_banks, standalone_mod, multichannel_wav, mod_music, mod_files,
                   sweep_controls, response, response_validation, rtttl_pitch, rtttl_songs, rtttl_files,
                   menu_ports, device_selection, ula,
-                  dac, dac_sound, keyboards, gs_covox, hardware_gs, gs_link, gs_synth, chip_probes, chip_tones,
+                  dac, dac_sound, keyboards, gs_covox, hardware_gs, gs_link, gs_ram, gs_synth, chip_probes, chip_tones,
                   chip_editors, chip_songs, chip_timing, chip_failures, conversion, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

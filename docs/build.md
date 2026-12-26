@@ -50,7 +50,7 @@ python -m pip install --target .deps -r tests/requirements.txt
 .\make.bat test PYTHON=python.exe
 ```
 
-The suite runs the assembled Z80 code. It boots the tape through the 128K ROM, exercises disk reads and retries, checks the disk reference against the menus and compares port activity with expected results. A second simulated Z80 runs the General Sound bus test, piano and generator. Tests check the DAC addresses, oscillator steps and sample timing. Check the analogue outputs, stereo wiring and filters on physical hardware.
+The suite runs the assembled Z80 code. It boots the tape through the 128K ROM, exercises disk reads and retries, checks the disk reference against the menus and compares port activity with expected results. A second simulated Z80 runs the General Sound bus and RAM tests, piano and generator. Tests check memory patterns, mirrored banks, error reports, DAC addresses, oscillator steps and sample timing. Check the analogue outputs, stereo wiring and filters on physical hardware.
 
 ### TR-DOS boot layout
 
