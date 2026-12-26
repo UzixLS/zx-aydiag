@@ -90,6 +90,12 @@ bp_song:
     incbin "res/music/gravity-falls-2-2-arepeggios.rtttl"
     db 0
 bp_end:
+vgy_song:
+    incbin "res/music/prism.vgy"
+sir_song:
+    incbin "res/music/orbit.sir"
+vg3_song:
+    incbin "res/music/relay.vg3"
 music_end:
     assert $ <= #10000
     assert dual_song-single_song > 201
@@ -107,6 +113,10 @@ footer equ saa_song-16
     export begin
     export bp_song
     export bp_end
+    export vgy_song
+    export sir_song
+    export vg3_song
+    export music_end
     export saa_song
     export dual_song
     export disk_mode

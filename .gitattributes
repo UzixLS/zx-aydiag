@@ -10,3 +10,6 @@
 *.tap binary
 *.trd binary
 *.sna binary
+*.vgy binary
+*.sir binary
+*.vg3 binary

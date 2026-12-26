@@ -131,6 +131,7 @@ Sound test  Six FM voices, operators
 Signal generator  Patch, pitch and Sweep.
 Register editor   O/P on Bank changes
   register group and chip.
+Music test  .VGY, FM only.
   NO READBACK means no reliable reply.
   Try 3.5 MHz if reads are unreliable.
 
@@ -152,6 +153,7 @@ Auto test   Read OSC3 and ENV3.
 Sound test  Voices, waves and filters.
 Signal generator  ADSR, width and Sweep.
 Register editor  O/P on Bank for groups.
+Music test  .SIR for a single SID.
 
 OPL3
 Auto test   Check the two YMF262 timers.
@@ -159,3 +161,6 @@ Sound test  18 channels, 6 pairs,
   stereo, waveforms and percussion.
 Signal generator  2-op, 4-op and Sweep.
 Register editor  O/P on Bank for groups.
+Music test  .VG3, both banks.
+  Use add_music.py on a PC to prepare
+  .VGY, .SIR and .VG3 up to 32 KiB.

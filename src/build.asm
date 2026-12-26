@@ -172,6 +172,9 @@ boot:
     savetrd "main.trd","LYRA8MIX.TS",dual_song,saa_song-dual_song  ; trdext3-ok
     savetrd "main.trd","AGAIN.ETC",saa_song,bp_song-saa_song  ; trdext3-ok
     savetrd "main.trd","GRAVITY.RTT",bp_song,bp_end-bp_song-1  ; trdext3-ok
+    savetrd "main.trd","PRISM.VGY",vgy_song,sir_song-vgy_song  ; trdext3-ok
+    savetrd "main.trd","ORBIT.SIR",sir_song,vg3_song-sir_song  ; trdext3-ok
+    savetrd "main.trd","RELAY.VG3",vg3_song,music_end-vg3_song  ; trdext3-ok
     org 0
     incbin "res/music/toccata-no-24-in-d-minor.rtttl"
     assert $ < 16384

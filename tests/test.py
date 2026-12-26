@@ -11,7 +11,7 @@ from midi import (midi_uart, midi_parallel, midi_scenarios, midi_pan_stop, midi_
 from extra import themes, timing, live_edit, contention
 from gs import gs_covox
 from general import hardware_gs, gs_link
-from chips import chip_probes, chip_tones, chip_editors
+from chips import chip_probes, chip_tones, chip_editors, chip_songs, chip_timing, chip_failures, conversion
 from ay import probe_faults, mixer_guard, selector_scope, repeat_unavailable, signatures, extended_probe
 from skoolkit import tap2sna
 from skoolkit.snapshot import Snapshot
@@ -1485,6 +1485,6 @@ if __name__ == '__main__':
                   sweep_controls, response, response_validation, rtttl_pitch, rtttl_songs, rtttl_files,
                   menu_ports, device_selection, ula,
                   dac, gs_covox, hardware_gs, gs_link, chip_probes, chip_tones,
-                  chip_editors, themes, timing, live_edit, contention):
+                  chip_editors, chip_songs, chip_timing, chip_failures, conversion, themes, timing, live_edit, contention):
         suite()
         print('PASS', suite.__name__)

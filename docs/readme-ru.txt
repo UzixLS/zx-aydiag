@@ -132,6 +132,7 @@ Sound test  Шесть каналов, операторы
 Signal generator  Тембр, частота, Sweep.
 Register editor   O/P в строке Bank
   меняет группу регистров и чип.
+Music test  .VGY, только FM.
   NO READBACK - нет надёжного ответа.
   При проблемах попробуйте 3.5 МГц.
 
@@ -153,6 +154,7 @@ Auto test  OSC3 и ENV3 при чтении.
 Sound test  Три голоса, формы, фильтры.
 Signal generator  ADSR, ширина, Sweep.
 Register editor  O/P на Bank - группа.
+Music test  .SIR для одного SID.
 
 OPL3
 Auto test   Проверка таймеров YMF262.
@@ -160,3 +162,6 @@ Sound test  18 каналов, 6 пар, стерео,
   формы волн и ударные.
 Signal generator  2-op, 4-op и Sweep.
 Register editor  O/P на Bank - группа.
+Music test  .VG3, оба банка.
+  Потоки .VGY, .SIR и .VG3 до 32 КБ
+  создаёт add_music.py на ПК.

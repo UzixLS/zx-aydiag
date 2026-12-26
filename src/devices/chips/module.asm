@@ -4,6 +4,7 @@ tests:
     test_t generator.sound,listen_init,listen_step,listen_draw,listen_stop
     test_t generator.name,init,step,draw,stop
     test_t editor.name,regview.init,regview.step,editor.draw,editor.stop
+    test_t generator.song,stream.init,stream.step,stream.draw,stop
     dw 0
 sid_options:
     option_t core.device_name,sid.device,2,sid.devices
@@ -356,3 +357,4 @@ info: dw fm.info,sid.info,opl.info
     include "opl.asm"
     include "probe.asm"
     include "editor.asm"
+    include "stream.asm"
