@@ -143,7 +143,7 @@ boot:
     pop de
     jp .retry
 .message:
-    db "Disk error ENTER Retry"
+    db "Disk error ENTER"
 .message_end:
 .bank:
     ld de,(#5cf4)
@@ -159,7 +159,9 @@ boot:
     db #0d
 .end:
     assert ramtop-boot.end > 256
-    assert boot.end-boot+4 <= 256  ; boot.B and its autostart trailer
+    ; TR-DOS loads floor((BASIC length + 5) / 256) full sectors,
+    ; then always reads one more. Keep #5CF4 on the first code sector.
+    assert boot.end-boot <= 250
     emptytrd "main.trd","AYDIAG"
     savetrd "main.trd","boot.B",boot,boot.end-boot,10
     savetrd "main.trd",&"boot.B",begin,disk_end-begin

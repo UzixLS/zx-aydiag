@@ -161,7 +161,10 @@ def boot():
     assert basic[:2] == bytes([0,10]) and disk[offset+size:offset+size+4] == b'\x80\xaa\x0a\x00'
     z = Spectrum(load=False)
     z.place(0x5d3b, basic)
-    sector = (offset+size+255)//256
+    # TR-DOS counts five extra bytes, then reads a tail sector even
+    # for an empty remainder. At 251 bytes this used to skip main.bin.
+    sector = offset//256 + (size+5)//256 + 1
+    assert sector == offset//256 + 1 and disk[sector*256:sector*256+256] == (BUILD/'main.bin').read_bytes()[:256]
     boot_read_errors(disk, basic, sector)
     z.place(0x5cf4, [sector%16,sector//16])
     z.r[24] = int.from_bytes(basic[19:21], 'little')
